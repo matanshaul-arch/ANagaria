@@ -12,7 +12,7 @@ frontend/  HTML/CSS/JS · Three.js (CDN import map) · nginx Dockerfile for Rail
 ```bash
 cd backend
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # macOS/Linux: .venv/bin/pip
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-one .venv/Scripts/python -m uvicorn app.main:app --port 8000
+APP_ENV=development ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-one .venv/Scripts/python -m uvicorn app.main:app --port 8000
 
 cd ../frontend
 python -m http.server 5173          # open http://localhost:5173 (use "localhost", not 127.0.0.1: the sandbox payment redirects there)
@@ -50,6 +50,10 @@ One project, two environments (`development` ← `dev` branch, `production` ← 
 | backend | `backend` | `railway.json` (uvicorn, `/health`) | `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY`, `PAYMENT_WEBHOOK_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS`, `PUBLIC_API_URL`, `FRONTEND_URL`, `ANTHROPIC_API_KEY` |
 | frontend | `frontend` | `Dockerfile` (nginx) | `API_URL` (backend URL of the same environment) |
 
+The sandbox payment page works only with `APP_ENV=development`; elsewhere it answers 503 until a real provider exists (T06).
+`TRUSTED_PROXY_HOPS` (default 1 outside development) sets which `X-Forwarded-For` entry rate limits use; verify it after the first deploy.
+`AUTH_RATE_PER_MINUTE` (default 10) limits login and registration per IP.
+
 See `backend/.env.example`. Nothing has been deployed yet.
 
 ## Still open (PRD TBDs: placeholders are labeled in the UI, not silently decided)
@@ -60,16 +64,16 @@ See `backend/.env.example`. Nothing has been deployed yet.
 - **T09:** auth is email + password (scrypt, signed tokens); Supabase Auth not wired.
 - **T10:** no email/SMS notifications; customers see revisions and payment links in the portal.
 - **T15:** no reject/cancel/refund flow.
-- **U04:** UI strings are Hebrew in place, not yet extracted for translation.
-- **Not built:** image upload for catalog (Supabase Storage), DB migrations (uses `create_all`), mobile designer layout (U19).
+- **Not built:** image upload for catalog (Supabase Storage).
 
 ## Database migrations and browser tests
 
-Run commands from `backend` with the configured `DATABASE_URL`.
+Run commands from `backend` with the configured `DATABASE_URL`. An unset `APP_ENV` means production,
+so for a local database set `APP_ENV=development`.
 
 ```bash
-python -m app.migrate upgrade
-python -m app.migrate check
+APP_ENV=development python -m app.migrate upgrade
+APP_ENV=development python -m app.migrate check
 ```
 
 A new database is migrated automatically in development. Production runs the

@@ -1,0 +1,70 @@
+/* Accessibility layer. Loaded last so it wins over page styles. */
+:root { --focus: #8a5a24; --field-ln: #857c6f; }
+@media (prefers-color-scheme: dark) { :root { --focus: #e0ad72; --field-ln: #82796b; } }
+
+:root[data-contrast="light"] {
+  color-scheme: light;
+  --bg: #ffffff; --sf: #ffffff; --stage: #ffffff; --ink: #000000; --mut: #1f1f1f; --ln: #000000; --field-ln: #000000;
+  --gr: #003d2b; --grt: #003d2b; --grs: #e2f0ea; --on: #ffffff; --bad: #8f0000; --bads: #fff0f0; --focus: #0033cc; --oak: #6b3f0d;
+}
+:root[data-contrast="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --sf: #000000; --stage: #000000; --ink: #ffffff; --mut: #f0f0f0; --ln: #ffffff; --field-ln: #ffffff;
+  --gr: #ffe34d; --grt: #ffe34d; --grs: #2b2600; --on: #000000; --bad: #ff9d94; --bads: #2a0000; --focus: #00e5ff; --oak: #ffc46b;
+}
+
+html { zoom: var(--a11y-zoom, 1); }
+/* The header wraps instead of widening the whole page on a narrow window. */
+body.designer { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.d-head { min-width: 0; min-height: 60px; flex-wrap: wrap; row-gap: 6px; column-gap: 14px; }
+:root[data-text-large] body.designer { height: auto; min-height: 100vh; overflow: auto; }
+/* Enlarged text: the three designer columns stack, so nothing scrolls sideways. */
+:root[data-text-large] .d-main { flex-direction: column; }
+:root[data-text-large] .d-main > .panel, :root[data-text-large] .d-main > .chat { width: 100%; border: 0; }
+:root[data-text-large] .d-main > .stage { flex: none; height: 480px; }
+:root[data-text-large] .panel-body { overflow: visible; }
+:root[data-text-large] .stepper { flex-wrap: wrap; }
+:root[data-text-large] .msgs { max-height: 320px; }
+
+.skip-link { position: absolute; inset-inline-start: 8px; top: -100px; z-index: 100; padding: 10px 16px; background: var(--bg);
+             border: 2px solid var(--ink); border-radius: 6px; }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }
+
+:focus-visible, main canvas:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.stage canvas:focus-visible, .share-stage canvas:focus-visible { outline-offset: -4px; }
+
+/* Control borders need 3:1 against the background. */
+.field input, .field textarea, .field select, .composer input, .lighting-panel select, .chip, .counter button, .icon-btn,
+.seg, .stepper button, .cells button, .tile, main input:not([type="checkbox"]):not([type="range"]), main select, main textarea,
+.modal input, .stage-extras select { border-color: var(--field-ln); }
+main .field.err input, .cells button.bad { border-color: var(--bad); }
+.cells button[aria-pressed="true"]:not(.bad), .tile[aria-pressed="true"] { border-color: var(--gr); }
+
+/* Touch targets of at least 44px. */
+.btn.sm, .chip, .seg button, .stepper button, .suggest .chip, .lighting-panel select, .stage-extras select, summary { min-height: 44px; }
+.counter button { width: 44px; height: 44px; }
+summary { display: list-item; align-content: center; cursor: pointer; }
+
+.steps li::before { color: var(--focus); }
+.site-head nav a, .site-foot a { text-decoration: underline; text-underline-offset: 4px; }
+
+.a11y-menu { position: relative; flex: none; }
+.a11y-menu > summary { list-style: none; border: 1px solid var(--field-ln); border-radius: 6px; padding: 0 12px; display: flex;
+                       align-items: center; gap: 6px; font-size: 14px; background: var(--bg); color: var(--ink); }
+.a11y-panel { position: absolute; z-index: 80; inset-inline-end: 0; top: 50px; width: 260px; max-height: 70vh; overflow: auto;
+              display: grid; gap: 10px; padding: 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--field-ln);
+              border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); text-align: start; }
+.a11y-panel fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.a11y-panel legend { font-weight: 700; margin-bottom: 4px; }
+.a11y-panel button { min-height: 44px; font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--field-ln);
+                     border-radius: 6px; cursor: pointer; }
+.a11y-panel button[aria-pressed="true"] { background: var(--gr); color: var(--on); font-weight: 700; }
+
+.toast { display: flex; gap: 12px; align-items: center; }
+.toast button { min-width: 44px; min-height: 44px; font: inherit; background: transparent; color: inherit;
+                border: 1px solid currentColor; border-radius: 6px; cursor: pointer; }
+.a11y-panel a, .logo { min-height: 44px; display: inline-flex; align-items: center; }
+/* The page style left this box white in dark themes, hiding its light text. */
+.stage-extras { background: var(--bg); color: var(--ink); }
+main input:not([type="checkbox"]):not([type="range"]):not([type="color"]):not([type="file"]) { min-height: 44px; }

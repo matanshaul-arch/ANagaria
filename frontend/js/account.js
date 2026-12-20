@@ -48,7 +48,10 @@ function orderDetail(o) {
       <p class="small" style="margin-top:8px">${he("account_js_0012")}</p></div>`;
   }
   if (o.status === "PAYMENT_PENDING" && o.payment) {
-    action = o.payment.url
+    action = o.payment.online === false
+      ? `<div class="card"><h2>${he("account_js_0004")}</h2><p>${he("account_js_0013")}<strong class="price">${money(o.payment.amount, o.payment.currency)}</strong></p>
+          <p>${he("payment_unavailable")}</p></div>`
+      : o.payment.url
       ? `<div class="card"><h2>${he("account_js_0004")}</h2><p>${he("account_js_0013")}<strong class="price">${money(o.payment.amount, o.payment.currency)}</strong></p>
           <a class="btn primary" href="${esc(o.payment.url)}">${he("account_js_0014")}</a>
           <p class="small" style="margin-top:8px">${he("account_js_0015")}${o.payment.version} ${he("account_js_0016")}</p></div>`

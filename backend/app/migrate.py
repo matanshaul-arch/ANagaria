@@ -27,12 +27,13 @@ def manage(action):
         revision = context.get_current_revision()
         legacy = bool(tables - {"alembic_version"}) and revision is None
         if action == "adopt":
-            if not legacy or scripts.get_current_head() != "0001":
+            if not legacy:
                 raise RuntimeError("Adoption requires an unversioned database matching baseline 0001.")
             differences = compare_metadata(context, Base.metadata)
             if differences:
                 raise RuntimeError(f"Legacy schema differs from baseline: {differences!r}")
             command.stamp(cfg, "0001")
+            command.upgrade(cfg, "head")
         elif action == "upgrade":
             if legacy:
                 raise RuntimeError("Unversioned database. Back up and verify it with 'python -m app.migrate adopt'.")

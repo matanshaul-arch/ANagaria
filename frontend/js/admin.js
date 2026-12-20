@@ -67,7 +67,7 @@ async function showCutList(orderId, container) {
     container.innerHTML = `<section class="card cut-list" id="cut-list-print">
       <h2>${he("admin_js_0067")}· ${he("account_js_0027")}${list.order_id} · ${he("account_js_0007")}${list.version}</h2>
       <p>${he("admin_js_0068")}${list.panel_mm} ${he("admin_js_0069")}</p>
-      <div class="cut-table-wrap"><table class="spec"><thead><tr><th>${he("admin_js_0070")}</th><th>${he("admin_js_0071")}</th><th>${he("admin_js_0072")}</th><th>${he("admin_js_0073")}</th><th>${he("admin_js_0074")}</th><th>${he("admin_js_0075")}</th><th>${he("admin_js_0076")}</th></tr></thead>
+      <div class="cut-table-wrap"><table class="spec"><thead><tr><th scope="col">${he("admin_js_0070")}</th><th scope="col">${he("admin_js_0071")}</th><th scope="col">${he("admin_js_0072")}</th><th scope="col">${he("admin_js_0073")}</th><th scope="col">${he("admin_js_0074")}</th><th scope="col">${he("admin_js_0075")}</th><th scope="col">${he("admin_js_0076")}</th></tr></thead>
       <tbody>${list.rows.map(r => `<tr><td>${esc(CUT_PARTS[r.part] || r.part)}</td><td>${r.length_mm}</td>
         <td>${r.width_mm}</td><td>${r.thickness_mm}</td><td>${r.quantity}</td>
         <td>${esc(r.material === "backing" ? (he("admin_js_0061")) : names[r.material] || r.material)}</td>
@@ -128,7 +128,7 @@ async function orderDetail(id) {
 
 async function customers() {
   const list = await api("/admin/customers");
-  view.innerHTML = list.length ? `<table class="spec"><tr><th>${he("admin_js_0097")}</th><th>${he("admin_js_0098")}</th><th>${he("admin_js_0099")}</th><th>${he("account_js_0034")}</th><th>${he("admin_js_0100")}</th></tr>
+  view.innerHTML = list.length ? `<table class="spec"><tr><th scope="col">${he("admin_js_0097")}</th><th scope="col">${he("admin_js_0098")}</th><th scope="col">${he("admin_js_0099")}</th><th scope="col">${he("account_js_0034")}</th><th scope="col">${he("admin_js_0100")}</th></tr>
     ${list.map((c) => `<tr><td>${esc(c.name)}</td><td dir="ltr">${esc(c.email)}</td><td dir="ltr">${esc(c.phone)}</td><td>${c.orders}</td>
       <td>${new Date(c.created_at).toLocaleDateString("he-IL")}</td></tr>`).join("")}</table>` : `<p class="muted">${he("admin_js_0101")}</p>`;
 }
@@ -136,10 +136,10 @@ async function customers() {
 async function catalog() {
   const list = await api("/admin/catalog/models");
   view.innerHTML = `<p><a class="btn primary" href="designer.html?category=wardrobe&step=4">${he("admin_js_0106")}"${he("admin_js_0107")}"</a></p>
-    <table class="spec"><tr><th>${he("admin_js_0108")}</th><th>${he("admin_js_0097")}</th><th>${he("admin_js_0102")}</th><th>${he("admin_js_0104")}</th><th></th></tr>
+    <table class="spec"><tr><th scope="col">${he("admin_js_0108")}</th><th scope="col">${he("admin_js_0097")}</th><th scope="col">${he("admin_js_0102")}</th><th scope="col">${he("admin_js_0104")}</th><th scope="col"><span class="sr-only">${he("a11y_actions")}</span></th></tr>
     ${list.map((m) => `<tr data-id="${m.id}"><td><div class="thumb" style="width:110px">${elevationSVG(m.template, { width: 90 })}</div></td>
       <td><div class="field" style="margin:0"><label class="sr-only" for="t${m.id}">${he("admin_js_0097")}</label><input id="t${m.id}" name="title" value="${esc(m.title)}"></div></td>
-      <td><div class="field" style="margin:0"><label class="sr-only" for="p${m.id}">${he("admin_js_0102")}</label><input id="p${m.id}" name="price" type="number" min="0" dir="ltr"
+      <td><div class="field" style="margin:0"><label class="sr-only" for="p${m.id}">${he("admin_js_0102")}</label><input id="p${m.id}" name="price" type="number" min="1" dir="ltr"
         value="${m.fixed_price ?? ""}" placeholder="${he("admin_js_0103")}"></div></td>
       <td><label class="switch"><input type="checkbox" name="active" ${m.active ? "checked" : ""}><span class="sr-only">${he("admin_js_0104")}</span></label></td>
       <td><button class="btn sm" data-save>${he("admin_js_0105")}</button></td></tr>`).join("")}</table>`;
@@ -161,7 +161,7 @@ async function materials() {
     <td><input aria-label="${he("admin_js_0114")}" type="number" name="sort" value="${m.sort}" style="width:70px"></td>
     <td><input aria-label="${he("admin_js_0104")}" type="checkbox" name="active" ${m.active ? "checked" : ""}></td><td><button class="btn sm" data-save>${isNew ? (he("admin_js_0110")) : (he("admin_js_0105"))}</button></td></tr>`;
   view.innerHTML = `<p class="small">${he("admin_js_0115")}</p>
-    <table class="spec"><tr><th>${he("admin_js_0111")}</th><th>${he("admin_js_0097")}</th><th>${he("admin_js_0112")}</th><th>${he("admin_js_0116")}</th><th>${he("admin_js_0114")}</th><th>${he("admin_js_0104")}</th><th></th></tr>
+    <table class="spec"><tr><th scope="col">${he("admin_js_0111")}</th><th scope="col">${he("admin_js_0097")}</th><th scope="col">${he("admin_js_0112")}</th><th scope="col">${he("admin_js_0116")}</th><th scope="col">${he("admin_js_0114")}</th><th scope="col">${he("admin_js_0104")}</th><th scope="col"><span class="sr-only">${he("a11y_actions")}</span></th></tr>
     ${list.map((m) => row(m)).join("")}${row({ code: "", name: "", color: "#cccccc", edge: "#999999", sort: 10, active: true }, true)}</table>`;
   view.querySelectorAll("[data-save]").forEach((b) => b.addEventListener("click", async () => {
     const tr = b.closest("tr"), v = (n) => tr.querySelector(`[name="${n}"]`);
@@ -179,12 +179,12 @@ function fields(obj, path = []) {
     const p = [...path, k], id = p.join(".");
     if (Array.isArray(v)) {
       return `<div class="field"><span style="font-weight:500">${esc(id)}</span><div style="display:flex;gap:8px">
-        ${v.map((x, i) => `<input aria-label="${esc(id)} ${i ? (he("admin_js_0117")) : (he("admin_js_0118"))}" type="number" data-path="${esc(id)}" data-index="${i}" value="${x}" dir="ltr">`).join("")}</div></div>`;
+        ${v.map((x, i) => `<input aria-label="${esc(id)} ${i ? (he("admin_js_0117")) : (he("admin_js_0118"))}" type="number" min="0" required data-path="${esc(id)}" data-index="${i}" value="${x}" dir="ltr">`).join("")}</div></div>`;
     }
     if (v && typeof v === "object") return `<fieldset class="card" style="margin-bottom:14px"><legend>${esc(id)}</legend>${fields(v, p)}</fieldset>`;
     if (typeof v === "boolean") return `<label class="switch"><input type="checkbox" data-path="${esc(id)}" ${v ? "checked" : ""}> ${esc(id)}</label>`;
     return `<div class="field"><label for="f-${esc(id)}">${esc(id)}</label><input id="f-${esc(id)}" data-path="${esc(id)}" dir="ltr"
-      ${typeof v === "number" ? 'type="number"' : ""} value="${esc(v)}"></div>`;
+      ${v === null ? 'type="number" min="0"' : typeof v === "number" ? 'type="number" min="0" required' : ""} value="${esc(v)}"></div>`;
   }).join("");
 }
 
@@ -195,6 +195,7 @@ function collect(original) {
     const parent = keys.reduce((o, k) => o[k], out);
     if (el.dataset.index != null) parent[last][Number(el.dataset.index)] = Number(el.value);
     else if (el.type === "checkbox") parent[last] = el.checked;
+    else if (el.type === "number" && el.value === "") delete parent[last];  // still unpriced, never 0
     else parent[last] = el.type === "number" ? Number(el.value) : el.value;
   });
   return out;
@@ -202,14 +203,19 @@ function collect(original) {
 
 async function rules(kind) {
   const r = await api(`/admin/rules/${kind}`);
+  const data = structuredClone(r.data);
+  if (kind === "pricing") {
+    // A material added later has no percentage yet: give it an empty field.
+    for (const m of await api("/admin/materials")) if (m.active && !(m.code in data.material_pct)) data.material_pct[m.code] = null;
+  }
   const note = kind === "pricing" ? (he("admin_js_0119"))
                                    : (he("admin_js_0120"));
   view.innerHTML = `<p>${he("admin_js_0121")}<strong>${r.version}</strong> · ${new Date(r.created_at).toLocaleString("he-IL")}</p>
     <p class="small">${note} ${he("admin_js_0122")}</p>
-    <form>${fields(r.data)}<button class="btn primary">${he("admin_js_0123")}</button></form>`;
+    <form>${fields(data)}<button class="btn primary">${he("admin_js_0123")}</button></form>`;
   view.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { const res = await api(`/admin/rules/${kind}`, { method: "PUT", body: collect(r.data) }); toast(`${he("admin_js_0124")}${res.version}`); rules(kind); }
+    try { const res = await api(`/admin/rules/${kind}`, { method: "PUT", body: collect(data) }); toast(`${he("admin_js_0124")}${res.version}`); rules(kind); }
     catch (err) { toast(err.message); }
   });
 }

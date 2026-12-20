@@ -21,7 +21,7 @@ def test_guest_share_is_read_only_and_pinned_to_version(client):
     }).status_code == 404
     assert client.patch(path, headers={"Authorization": "Bearer " + token}, json={
         "expected_version": 1, "op": "set_appearance", "args": {"doors": "sliding"},
-    }).status_code == 404
+    }).status_code == 401
     assert client.patch(path, headers=guest, json={
         "expected_version": 1, "op": "set_appearance", "args": {"doors": "sliding"},
     }).status_code == 200

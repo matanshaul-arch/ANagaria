@@ -35,6 +35,8 @@ async function load() {
     const viewer = new Viewer(stage, { onCellClick: () => {} });
     viewer.setMaterials(options.materials);
     viewer.update(shared.data, options.constraints, { doorsOpen: false });
+    viewer.describe(specRows(shared.data, Object.fromEntries(options.materials.map(m => [m.code, m.name])))
+      .map(([key, value]) => `${key}: ${value}`).join(". "));
     if (shared.data.doors !== "none") {
       const doors = document.querySelector("#share-doors");
       let open = false;

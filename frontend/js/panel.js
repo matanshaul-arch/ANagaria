@@ -28,6 +28,8 @@ function stepDimensions({ data, c, locked }) {
       ${dimField("h", (he("panel_js_0296")), data.height, c.height, "height", 0, locked)}
       ${dimField("d", (he("panel_js_0297")), data.depth, c.depth, "depth", 0, locked)}
       ${data.walls.map((w, i) => `<p class="small">${walkin ? `${he("designer_js_0240")}${i + 1}: ` : ""}${he("panel_js_0298")}${w.cells.length} ${he("panel_js_0299")}${cm(cellWidth(w))} ${he("panel_js_0300")}</p>`).join("")}
+      <details class="measure-guide"><summary id="measure-guide">${he("measure_title")}</summary><ul>
+        ${["measure_width", "measure_height", "measure_depth", "measure_obstacles"].map((k) => `<li>${he(k)}</li>`).join("")}</ul></details>
       <p class="ok-note small">${he("panel_js_0303")}</p></div>`;
 }
 

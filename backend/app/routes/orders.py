@@ -49,6 +49,8 @@ def accept(order_id: int, body: AcceptIn, user: User = Depends(require_user), db
 def payment_link(order_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Idempotent: returns the eligible link, or re-issues one after a failed attempt."""
     order = _own_order(db, order_id, user)
+    development_only()
+    workflow.lock(db, order)
     if order.status != workflow.PAYMENT_PENDING:
         raise error(409, "not_eligible", "התשלום יתאפשר רק אחרי אישור הנגר ואישורכם")
     payment = workflow.issue_payment_if_eligible(db, order)
@@ -68,7 +70,13 @@ async def webhook(request: Request, x_signature: str | None = Header(default=Non
 
 # ---------- sandbox provider (stands in for a hosted payment page) ----------
 
-@router.get("/payments/sandbox/{ref}", response_class=HTMLResponse)
+def development_only() -> None:
+    """The sandbox marks an order paid without charging anyone, so it never runs outside development."""
+    if not settings.IS_DEV:
+        raise error(503, "payments_unavailable", "תשלום מקוון עדיין לא זמין. הנגרייה תיצור אתכם קשר.")
+
+
+@router.get("/payments/sandbox/{ref}", response_class=HTMLResponse, dependencies=[Depends(development_only)])
 def sandbox_page(ref: str, db: Session = Depends(get_db)):
     payment = db.scalars(select(Payment).where(Payment.provider_ref == ref)).first()
     if payment is None:
@@ -85,7 +93,7 @@ button{{min-height:44px;padding:0 18px;border-radius:6px;font:inherit;cursor:poi
 <button class="f" name="outcome" value="failed">תשלום שנכשל</button></form></body></html>"""
 
 
-@router.post("/payments/sandbox/{ref}/complete")
+@router.post("/payments/sandbox/{ref}/complete", dependencies=[Depends(development_only)])
 def sandbox_complete(ref: str, outcome: str = Form(...), db: Session = Depends(get_db)):
     payment = db.scalars(select(Payment).where(Payment.provider_ref == ref)).first()
     if payment is None or outcome not in ("succeeded", "failed"):

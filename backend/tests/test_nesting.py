@@ -1,5 +1,5 @@
 from app.nesting import optimize
-from .test_flow import API, new_design
+from .test_flow import API, new_design, submit
 
 
 def row(length, width, quantity=1, material="oak", thickness=18):
@@ -52,7 +52,7 @@ def test_deterministic_and_area_conservation():
 
 def test_nesting_requires_approved_admin_order(client, customer, admin_headers):
     conf = new_design(client, customer)
-    order = client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer).json()
+    order = submit(client, conf, customer).json()
     url = f"{API}/admin/orders/{order['id']}/nesting"
     assert client.get(url, headers=customer).status_code == 403
     assert client.get(url, headers=admin_headers).status_code == 409

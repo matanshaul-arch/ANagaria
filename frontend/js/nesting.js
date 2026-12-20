@@ -54,7 +54,7 @@ export function setupNesting(container, orderId, names, partNames) {
         ${result.sheets.map(s => `<article class="nest-sheet"><h3>${he("nesting_js_0274")}${s.number} · ${esc(materialName(s.material, names))} · ${s.thickness_mm} ${he("nesting_js_0269")}</h3>
           <p>${he("nesting_js_0275")}${s.waste_percent}% · ${he("nesting_js_0276")}${metres(s.kerf_area_mm2)} ${he("nesting_js_0277")}· ${he("nesting_js_0278")}${metres(s.offcut_area_mm2)} ${he("admin_js_0078")}</p>
           ${diagram(s, result.sheet_length_mm, result.sheet_width_mm)}
-          <table class="spec"><thead><tr><th>${he("nesting_js_0279")}</th><th>${he("admin_js_0070")}</th><th>${he("nesting_js_0280")}</th><th>${he("nesting_js_0281")}</th></tr></thead>
+          <table class="spec"><thead><tr><th scope="col">${he("nesting_js_0279")}</th><th scope="col">${he("admin_js_0070")}</th><th scope="col">${he("nesting_js_0280")}</th><th scope="col">${he("nesting_js_0281")}</th></tr></thead>
           <tbody>${s.parts.map(p => `<tr><td>${p.id}</td><td>${esc(partNames[p.part] || p.part)}</td>
             <td dir="ltr">${p.original_length_mm} × ${p.original_width_mm}</td><td>${p.rotated ? (he("nesting_js_0272")) : (he("nesting_js_0273"))}</td></tr>`).join("")}</tbody></table></article>`).join("")}`;
     } catch (err) {

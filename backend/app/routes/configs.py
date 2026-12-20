@@ -116,24 +116,34 @@ def quote(config_id: str, user: User | None = Depends(optional_user),
     return services.evaluate(db, services.load_config(db, config_id, user, x_guest_token).data)["quote"]
 
 
+def _claim(conf, user: User, guest_token: str | None) -> None:
+    """A guest draft goes to whoever holds its token; an admin looking at it must not take it over."""
+    if conf.owner_id is None and (user.role != "admin" or (guest_token and guest_token == conf.guest_token)):
+        conf.owner_id, conf.guest_token = user.id, None
+
+
 @router.post("/configurations/{config_id}/save")
 def save(config_id: str, user: User = Depends(require_user), x_guest_token: str | None = Header(default=None),
          db: Session = Depends(get_db)):
     """Saving requires registration (D13). A guest draft is claimed by the account that saves it."""
     conf = services.load_config(db, config_id, user, x_guest_token)
-    if conf.owner_id is None:
-        conf.owner_id, conf.guest_token = user.id, None
+    _claim(conf, user, x_guest_token)
     conf.saved = True
     db.commit()
     return services.view(db, conf)
 
 
+class SubmitIn(BaseModel):
+    """What the customer saw when pressing submit."""
+    expected_version: int = Field(ge=1)
+    expected_total: int | None
+
+
 @router.post("/configurations/{config_id}/submit")
-def submit(config_id: str, user: User = Depends(require_user), x_guest_token: str | None = Header(default=None),
+def submit(config_id: str, body: SubmitIn, user: User = Depends(require_user), x_guest_token: str | None = Header(default=None),
            db: Session = Depends(get_db)):
     conf = services.load_config(db, config_id, user, x_guest_token, write=True)
-    if conf.owner_id is None:
-        conf.owner_id, conf.guest_token = user.id, None
-        db.flush()
-    order = workflow.submit(db, user, conf)
+    _claim(conf, user, x_guest_token)
+    db.flush()
+    order = workflow.submit(db, user, conf, (body.expected_version, body.expected_total))
     return workflow.order_view(db, order)

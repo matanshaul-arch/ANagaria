@@ -14,6 +14,8 @@
   </script>
   <script src="js/env.js"></script>
   <script type="module" src="js/localize.js"></script>
+  <link rel="stylesheet" href="css/a11y.css">
+  <script type="module" src="js/a11y.js"></script>
 </head>
 <body class="designer">
   <header class="d-head">
@@ -27,7 +29,7 @@
     <section class="panel" id="designer-panel" aria-label="" data-i18n-attrs="aria-label:html_0447">
       <div class="mobile-sheet-head"><strong><span data-i18n="html_0448"></span></strong><button type="button" class="btn" id="mobile-panel-close"><span data-i18n="catalog_js_0160"></span></button></div>
       <div class="panel-body" id="panel"><p class="muted"><span data-i18n="html_0435"></span></p></div>
-      <div class="panel-foot" id="price" aria-live="polite"></div>
+      <div class="panel-foot" id="price"></div>
     </section>
     <section class="stage" aria-label="" data-i18n-attrs="aria-label:html_0449">
       <div class="tools">
@@ -37,10 +39,11 @@
         </div>
         <button class="btn sm" type="button" id="doors-btn" style="background:var(--bg)"><span data-i18n="designer_js_0221"></span></button>
         <button class="btn sm lighting-toggle" type="button" id="lighting-btn" aria-pressed="false"><span data-i18n="html_0453"></span></button>
+        <button class="btn sm" type="button" id="backdrop-btn" aria-pressed="true" style="background:var(--bg)"><span data-i18n="backdrop_toggle"></span></button>
         <button class="btn sm" type="button" id="fit-btn" style="background:var(--bg)"><span data-i18n="html_0454"></span></button>
         <button class="btn sm" type="button" id="export-glb" style="background:var(--bg)"><span data-i18n="html_0455"></span></button>
         <button class="btn sm" type="button" id="export-usdz" style="background:var(--bg)"><span data-i18n="html_0456"></span></button>
-        <button class="btn sm" type="button" id="ar-start"><span data-i18n="html_0457"></span></button>
+        <button class="btn sm" type="button" id="ar-start" style="background:var(--bg)"><span data-i18n="html_0457"></span></button>
         <a id="ar-quicklook" rel="ar" hidden><img alt="" width="48" height="48" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23335749'/%3E%3C/svg%3E" data-i18n-attrs="alt:html_0458"></a>
         <span id="ar-status" role="status" aria-live="polite"></span>
       </div>

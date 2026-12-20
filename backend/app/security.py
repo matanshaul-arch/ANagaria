@@ -33,19 +33,22 @@ def _sign(payload: str) -> str:
     return base64.urlsafe_b64encode(mac).decode().rstrip("=")
 
 
-def make_token(user_id: int) -> str:
-    payload = f"{user_id}.{int(time.time()) + settings.TOKEN_TTL_SECONDS}"
-    return f"{payload}.{_sign(payload)}"
+def make_token(user: User) -> str:
+    """Signed together with the password hash, so changing the password ends every earlier login."""
+    payload = f"{user.id}.{int(time.time()) + settings.TOKEN_TTL_SECONDS}"
+    return f"{payload}.{_sign(f'{payload}.{user.password_hash}')}"
 
 
-def read_token(token: str) -> int | None:
-    try:
-        uid, exp, sig = token.split(".")
-    except ValueError:
+def read_token(token: str, db: Session) -> User | None:
+    parts = token.split(".")
+    # Lengths are bounded first: this runs before the signature check, on whatever a stranger sent.
+    if len(parts) != 3 or not all(p.isascii() and p.isdigit() and len(p) <= 12 for p in parts[:2]) \
+            or int(parts[0]) >= 2**31 or int(parts[1]) < time.time():
         return None
-    if not hmac.compare_digest(sig, _sign(f"{uid}.{exp}")) or int(exp) < time.time():
+    user = db.get(User, int(parts[0]))
+    if user is None or not hmac.compare_digest(parts[2].encode(), _sign(f"{parts[0]}.{parts[1]}.{user.password_hash}").encode()):
         return None
-    return int(uid)
+    return user
 
 
 def make_share_token(config_id: str, version: int, expires: int) -> str:
@@ -76,8 +79,10 @@ def error(status: int, code: str, message: str, **extra) -> HTTPException:
 def optional_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> User | None:
     if not authorization or not authorization.startswith("Bearer "):
         return None
-    uid = read_token(authorization[7:])
-    return db.get(User, uid) if uid else None
+    user = read_token(authorization[7:], db)
+    if user is None:  # say so, instead of treating an expired login as a stranger ("not found")
+        raise error(401, "session_expired", "ההתחברות פגה. התחברו שוב.")
+    return user
 
 
 def require_user(user: User | None = Depends(optional_user)) -> User:
@@ -108,6 +113,35 @@ class RateLimiter:
         q.append(now)
 
 
+_ai_calls: dict[str, deque] = defaultdict(deque)  # shortcut: per instance, like RateLimiter
+
+
+def limit_ai_daily(request: Request, user: User | None) -> None:
+    """Ceiling on paid model calls per 24 hours, per address and in total. Call it only right before the model."""
+    if user is not None and user.role == "admin":
+        return
+    now = time.monotonic()
+    buckets = [(_ai_calls["ip:" + client_ip(request)], settings.AI_DAILY_PER_IP), (_ai_calls["all"], settings.AI_DAILY_LIMIT)]
+    for calls, ceiling in buckets:
+        while calls and now - calls[0] > 86400:
+            calls.popleft()
+        if len(calls) >= ceiling:
+            raise error(429, "ai_daily_limit", "נועה הגיעה למכסה היומית. אפשר להמשיך לעצב ידנית.")
+    for calls, _ in buckets:
+        calls.append(now)
+
+
+def limit_ai(limiter: RateLimiter, request: Request, user: User | None) -> None:
+    """Per IP, and also per account, so that new accounts do not buy a new quota."""
+    limiter.check(client_ip(request))
+    if user:
+        limiter.check(f"user:{user.id}")
+
+
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    return forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    # Only the entries our own proxies appended (counted from the right) can be trusted.
+    hops = settings.TRUSTED_PROXY_HOPS
+    forwarded = [part.strip() for part in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if part.strip()]
+    if hops and len(forwarded) >= hops:
+        return forwarded[-hops]
+    return request.client.host if request.client else "unknown"

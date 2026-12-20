@@ -16,6 +16,13 @@ def change(client, conf, op, args, headers):
                         headers=headers)
 
 
+def submit(client, conf, headers):
+    """Submit what is on screen now, as the designer does."""
+    seen = client.get(f"{API}/configurations/{conf['id']}", headers=headers).json()
+    return client.post(f"{API}/configurations/{conf['id']}/submit", headers=headers,
+                       json={"expected_version": seen["version"], "expected_total": seen["quote"].get("total")})
+
+
 def test_catalog_and_options(client):
     models = client.get(f"{API}/catalog/models").json()
     assert models and all(m["price"]["available"] for m in models if m["fixed_price"])
@@ -59,7 +66,7 @@ def test_invalid_design_cannot_be_submitted(client, customer):
     conf = new_design(client, customer)
     bad = change(client, conf, "set_dimensions", {"depth": 400}, customer).json()
     assert any(i["code"] == "rail_depth" for i in bad["issues"])
-    r = client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer)
+    r = submit(client, conf, customer)
     assert r.status_code == 422 and r.json()["code"] == "invalid_design"
 
 
@@ -76,7 +83,7 @@ def pay(client, order, outcome="succeeded", amount=None, ref=None):
 
 def test_approve_then_pay(client, customer, admin_headers):
     conf = new_design(client, customer)
-    order = client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer).json()
+    order = submit(client, conf, customer).json()
     assert order["status"] == "SUBMITTED" and order["payment"] is None
     assert client.post(f"{API}/orders/{order['id']}/payment-link", headers=customer).status_code == 409
     assert change(client, conf, "set_dimensions", {"height": 2500}, customer).status_code == 409  # locked
@@ -94,7 +101,7 @@ def test_approve_then_pay(client, customer, admin_headers):
 
 def test_revision_invalidates_old_link_and_needs_acceptance(client, customer, admin_headers):
     conf = new_design(client, customer)
-    order = client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer).json()
+    order = submit(client, conf, customer).json()
     order = client.post(f"{API}/admin/orders/{order['id']}/review", json={}, headers=admin_headers).json()
     old_ref = order["payment"]["url"].rsplit("/", 1)[1]
 
@@ -117,7 +124,7 @@ def test_revision_invalidates_old_link_and_needs_acceptance(client, customer, ad
 
 def test_rule_change_does_not_alter_stored_quote(client, customer, admin_headers):
     conf = new_design(client, customer)
-    order = client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer).json()
+    order = submit(client, conf, customer).json()
     rules = client.get(f"{API}/admin/rules/pricing", headers=admin_headers).json()
     r = client.put(f"{API}/admin/rules/pricing", json={**rules["data"], "body_per_m2": 9999}, headers=admin_headers)
     assert r.status_code == 200 and r.json()["version"] == rules["version"] + 1

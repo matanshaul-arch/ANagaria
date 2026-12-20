@@ -2,6 +2,7 @@
 from types import SimpleNamespace as NS
 
 from app import agent
+from .test_flow import submit
 
 API = "/api/v1"
 
@@ -66,7 +67,7 @@ def test_failed_tool_reported_as_error_and_state_unchanged(client, monkeypatch):
 
 def test_agent_cannot_touch_locked_design(client, monkeypatch, customer):
     conf = client.post(f"{API}/configurations", json={"category": "wardrobe"}, headers=customer).json()
-    client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer)
+    submit(client, conf, customer)
     fake = FakeClient([("tool_use", [tool_use("set_dimensions", {"height_cm": 250})]), ("end_turn", [text("לא ניתן")])])
     monkeypatch.setattr(agent, "_client", fake)
     r = client.post(f"{API}/agent/chat", json={"config_id": conf["id"], "message": "גובה 250"}, headers=customer)

@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="css/catalog-compare.css">
   <script src="js/env.js"></script>
   <script type="module" src="js/localize.js"></script>
+  <link rel="stylesheet" href="css/a11y.css">
+  <script type="module" src="js/a11y.js"></script>
 </head>
 <body>
 <main class="wrap" style="padding-top:40px">
@@ -25,7 +27,7 @@
   </section>
   <div style="display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;margin-top:20px">
     <aside id="filters" aria-label="" style="width:260px;flex:none" data-i18n-attrs="aria-label:admin_js_0046"></aside>
-    <section id="results" style="flex:1;min-width:300px;display:grid;gap:14px" aria-live="polite"></section>
+    <section id="results" style="flex:1;min-width:300px;display:grid;gap:14px" aria-label="" data-i18n-attrs="aria-label:a11y_results"></section>
   </div>
 </main>
 <script type="module" src="js/catalog.js"></script>

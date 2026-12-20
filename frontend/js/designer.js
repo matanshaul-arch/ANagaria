@@ -6,6 +6,7 @@ import { renderPrice, renderStep, STEPS } from "./panel.js";
 import { authModal, esc, LOGO, modal, money, elevationSVG, specRows, toast } from "./ui.js";
 import { Viewer } from "./viewer3d.js";
 import { startRoomPlacement } from "./room-placement.js";
+import { announce, keepFocus } from "./a11y.js";
 import { cellWidth, hasRail } from "./geometry.js";
 
 const params = new URLSearchParams(location.search);
@@ -14,7 +15,17 @@ const orderMode = auth.user?.role === "admin" && params.get("order") ? Number(pa
 
 let S = { view: null, options: null, step: Number(params.get("step")) || 1, visited: new Set([1]), selected: null,
           mode: "wood", doorsOpen: true, lighting: false, samples: false, order: null, materials: {} };
-const set = (patch) => { S = { ...S, ...patch }; render(); };
+// Undo / redo for this visit: version numbers, restored by the server from the design's own history.
+const past = [], future = [];
+let submitting = false;
+const set = (patch) => {
+  if (patch.view && S.view && patch.view.id === S.view.id && patch.view.version > S.view.version) {
+    past.push(S.view.version);
+    future.length = 0;
+  }
+  S = { ...S, ...patch };
+  render();
+};
 
 let viewer, chat, queue = Promise.resolve();
 
@@ -30,12 +41,31 @@ function change(op, args) {
       return true;
     } catch (err) {
       toast(err.message);
+      if (err.status === 401) { await authModal("login"); location.reload(); return false; }
       if (err.status === 409) await reload();
       else render();  // restore inputs to the server's values
       return false;
     }
   });
   return queue;
+}
+
+function travel(from, to) {
+  queue = queue.then(async () => {
+    if (!from.length) return;
+    const current = S.view.version;
+    try {
+      const view = await api(`/configurations/${S.view.id}`, { method: "PATCH", configId: S.view.id,
+        body: { expected_version: current, op: "restore", args: { version: from.at(-1) } } });
+      from.pop();
+      to.push(current);
+      S = { ...S, view };
+      render();
+    } catch (err) {
+      toast(err.message);
+      if (err.status === 409) await reload();
+    }
+  });
 }
 
 async function reload() {
@@ -64,6 +94,10 @@ async function start() {
     },
     onSampleSelect: () => { $("#sample-status").textContent = (he("designer_js_0182")); }
   });
+  if (localStorage.getItem("backdrop") === "off") {
+    $("#backdrop-btn").setAttribute("aria-pressed", "false");
+    viewer.setBackdrop(false);
+  }
   viewer.setMaterials(options.materials);
   S = { ...S, options, view, visited, materials: Object.fromEntries(options.materials.map((m) => [m.code, m.name])) };
   chat = createChat($("#chat"), {
@@ -168,8 +202,23 @@ function suggestions() {
   return [...new Set(list)].slice(0, 3);
 }
 
+let spokenTotal, shownStep;
+
 function render() {
   if (!S.view) return;
+  const stepChanged = shownStep !== undefined && shownStep !== S.step;
+  shownStep = S.step;
+  keepFocus(document.body, draw);
+  const heading = $("#panel h1");
+  if (stepChanged && heading) { heading.tabIndex = -1; heading.focus(); }
+  const { quote, data } = S.view;
+  const total = quote.available ? money(quote.total, quote.currency) : he("a11y_no_price");
+  if (spokenTotal !== undefined && spokenTotal !== total) announce(`${he("a11y_price_updated")}${total}`);
+  spokenTotal = total;
+  viewer.describe(specRows(data, S.materials).map(([k, v]) => `${k}: ${v}`).join(". "));
+}
+
+function draw() {
   const { view, step } = S;
   const locked = view.locked && !orderMode;
   $("#logo").innerHTML = LOGO;
@@ -182,10 +231,15 @@ function render() {
   $("#head-actions").innerHTML = orderMode ? `<a class="btn sm" href="admin.html?order=${orderMode}">${he("designer_js_0217")}</a>`
     : view.locked ? `<a class="btn sm" href="account.html">${he("designer_js_0218")}</a>` : `<button class="btn sm" data-act="save">${he("admin_js_0105")}</button>`;
   if (!orderMode) $("#head-actions").insertAdjacentHTML("beforeend", ` <button class="btn sm" data-act="share">${he("designer_js_0219")}</button>`);
+  if (!locked) $("#head-actions").insertAdjacentHTML("afterbegin", `<span class="history">
+    <button type="button" class="btn sm" data-act="undo" ${past.length ? "" : "disabled"}>${he("undo")}</button>
+    <button type="button" class="btn sm" data-act="redo" ${future.length ? "" : "disabled"}>${he("redo")}</button></span> `);
 
   const quote = view.quote;
+  const guideOpen = $("#panel .measure-guide")?.open;
   $("#panel").innerHTML = renderStep(step, { data: view.data, c: S.options.constraints, options: S.options, selected: S.selected,
     issues: view.issues, quote, materials: S.materials, locked, admin: auth.user?.role === "admin", orderMode, order: S.order });
+  if (guideOpen && $("#panel .measure-guide")) $("#panel .measure-guide").open = true;
   $("#price").innerHTML = renderPrice(quote, step);
   $("#issues").innerHTML = view.issues.map((iss, i) => `<div class="issue-card"><p><strong>${he("designer_js_0220")}</strong> ${esc(iss.message)}</p>
       ${iss.fix && !locked ? `<button class="btn primary sm" data-fix="${i}">${esc(iss.fix.label)}</button>` : ""}</div>`).join("");
@@ -243,16 +297,20 @@ async function save() {
 }
 
 async function submit() {
-  if (!(await ensureUser("submit"))) return;
+  if (submitting || !(await ensureUser("submit"))) return;
+  submitting = true;
   await queue;
   try {
-    const order = await api(`/configurations/${S.view.id}/submit`, { method: "POST", configId: S.view.id });
+    const order = await api(`/configurations/${S.view.id}/submit`, { method: "POST", configId: S.view.id,
+      body: { expected_version: S.view.version, expected_total: S.view.quote.total ?? null } });
     guest.drop(S.view.id);
     S = { ...S, order };
     await reload();
   } catch (err) {
     toast(err.message);
     await reload();
+  } finally {
+    submitting = false;
   }
 }
 
@@ -269,7 +327,7 @@ async function saveToCatalog() {
   const result = await modal(`<h2>${he("admin_js_0107")}</h2><form>
       <div class="field"><label for="m-title">${he("designer_js_0232")}</label><input id="m-title" name="title" required minlength="2"></div>
       <div class="field"><label for="m-desc">${he("designer_js_0233")}</label><textarea id="m-desc" name="description" rows="2"></textarea></div>
-      <div class="field"><label for="m-price">${he("designer_js_0234")}= ${he("designer_js_0235")}</label><input id="m-price" name="price" type="number" min="0" dir="ltr"></div>
+      <div class="field"><label for="m-price">${he("designer_js_0234")}= ${he("designer_js_0235")}</label><input id="m-price" name="price" type="number" min="1" dir="ltr"></div>
       <div style="display:flex;gap:10px"><button class="btn primary">${he("admin_js_0105")}</button><button class="btn" type="button" data-cancel>${he("designer_js_0192")}</button></div></form>`,
   (el, close) => {
     el.querySelector("[data-cancel]").onclick = () => close(null);
@@ -313,6 +371,8 @@ document.addEventListener("click", (e) => {
     case "handle": return change("set_appearance", { handle: v });
     case "prev": return goStep(Math.max(1, S.step - 1));
     case "next": return goStep(Math.min(4, S.step + 1));
+    case "undo": return travel(past, future);
+    case "redo": return travel(future, past);
     case "save": return save();
     case "share": return shareDesign();
     case "submit": return submit();
@@ -326,7 +386,24 @@ document.addEventListener("change", (e) => {
   if (e.target.matches('[data-act="mirror"]')) change("set_appearance", { mirror: e.target.checked });
 });
 
+document.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || (key !== "z" && key !== "y")) return;
+  // Text fields keep their own undo; a locked design has no history buttons.
+  if (e.target.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open], .modal-back")) return;
+  const button = $(`[data-act="${key === "y" || e.shiftKey ? "redo" : "undo"}"]`);
+  if (!button) return;
+  e.preventDefault();
+  button.click();
+});
+
 $("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); });
+$("#backdrop-btn").addEventListener("click", (e) => {
+  const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+  localStorage.setItem("backdrop", on ? "on" : "off");
+  viewer.setBackdrop(on);
+});
 $("#lighting-btn").addEventListener("click", () => {
   S = { ...S, lighting: !S.lighting };
   $("#lighting-btn").setAttribute("aria-pressed", String(S.lighting));
@@ -490,6 +567,7 @@ $("#share-preview").addEventListener("close", () => {
   $("#share-download").removeAttribute("href");
 });
 
-start().catch((err) => {
+start().catch(async (err) => {
+  if (err.status === 401) { await authModal("login"); location.reload(); return; }
   $("#panel").innerHTML = `<div class="alert" role="alert">${esc(err.message)}</div><p><a href="index.html">${he("designer_js_0259")}</a></p>`;
 });

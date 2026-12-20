@@ -3,7 +3,7 @@ import tempfile
 
 _db = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ.update(DATABASE_URL=f"sqlite:///{_db}", APP_ENV="development", ADMIN_EMAIL="admin@example.com",
-                  ADMIN_PASSWORD="admin-pass-123", AI_RATE_PER_MINUTE="1000")
+                  ADMIN_PASSWORD="admin-pass-123", AI_RATE_PER_MINUTE="1000", AUTH_RATE_PER_MINUTE="1000")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

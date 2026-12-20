@@ -1,16 +1,22 @@
 """Auth, catalog and option endpoints."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import services
+from .. import services, settings
 from ..db import CatalogModel, Material, User, get_db
 from ..rules import active_rules
-from ..security import error, hash_password, make_token, require_user, verify_password
+from ..security import (RateLimiter, client_ip, error, hash_password, make_token, require_user,
+                        verify_password)
 
 router = APIRouter()
+limiter = RateLimiter(settings.AUTH_RATE_PER_MINUTE)
+
+
+def limit_auth(request: Request) -> None:
+    limiter.check(client_ip(request))
 
 
 class RegisterIn(BaseModel):
@@ -29,7 +35,7 @@ def user_view(user: User) -> dict:
     return {"id": user.id, "name": user.name, "email": user.email, "phone": user.phone, "role": user.role}
 
 
-@router.post("/auth/register")
+@router.post("/auth/register", dependencies=[Depends(limit_auth)])
 def register(body: RegisterIn, db: Session = Depends(get_db)):
     user = User(name=body.name.strip(), email=body.email.lower(), phone=body.phone.strip(),
                 password_hash=hash_password(body.password))
@@ -39,15 +45,15 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     except IntegrityError as exc:
         db.rollback()
         raise error(409, "email_taken", "כבר קיים חשבון עם האימייל הזה. נסו להתחבר.") from exc
-    return {"token": make_token(user.id), "user": user_view(user)}
+    return {"token": make_token(user), "user": user_view(user)}
 
 
-@router.post("/auth/login")
+@router.post("/auth/login", dependencies=[Depends(limit_auth)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.scalars(select(User).where(User.email == body.email.lower())).first()
     if user is None or not verify_password(body.password, user.password_hash):
         raise error(401, "bad_credentials", "האימייל או הסיסמה שגויים")
-    return {"token": make_token(user.id), "user": user_view(user)}
+    return {"token": make_token(user), "user": user_view(user)}
 
 
 @router.get("/auth/me")

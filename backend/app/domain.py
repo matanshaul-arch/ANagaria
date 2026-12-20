@@ -135,7 +135,13 @@ class SetAppearance(Strict):
     handle: Literal["bar", "knob", "push"] | None = None
 
 
+class Restore(Strict):
+    """Undo / redo. services.mutate fills data from this design's own history, never from the caller."""
+    data: Config
+
+
 OPS: dict[str, type[Strict]] = {
+    "restore": Restore,
     "set_dimensions": SetDimensions, "set_category": SetCategory, "apply_template": ApplyTemplate,
     "update_cell": UpdateCell, "set_appearance": SetAppearance,
 }
@@ -189,6 +195,10 @@ def apply_op(cfg: Config, op: str, args: dict[str, Any], c: dict, materials: set
         if a.material is not None and a.material not in materials:
             raise OpError(f"חומר לא זמין: {a.material}")
         cfg = cfg.model_copy(update={k: v for k, v in a.model_dump().items() if v is not None})
+    elif isinstance(a, Restore):
+        if a.data.material != cfg.material and a.data.material not in materials:
+            raise OpError(f"חומר לא זמין: {a.data.material}")
+        cfg = a.data
     # Re-validate the whole object: model_copy does not run validators.
     return normalize(Config.model_validate(dump(cfg)), c)
 

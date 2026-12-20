@@ -1,6 +1,6 @@
 from app import cutlist, domain, pricing
 from app.rules import DEFAULT_CONSTRAINTS
-from .test_flow import API, new_design
+from .test_flow import API, new_design, submit
 
 
 def test_panel_quantities_and_area():
@@ -32,7 +32,7 @@ def test_walkin_and_sliding_doors():
 
 def test_cut_list_requires_admin_and_approved_version(client, customer, admin_headers):
     conf = new_design(client, customer)
-    order = client.post(f"{API}/configurations/{conf['id']}/submit", headers=customer).json()
+    order = submit(client, conf, customer).json()
     url = f"{API}/admin/orders/{order['id']}/cut-list"
     assert client.get(url, headers=customer).status_code == 403
     assert client.get(url, headers=admin_headers).status_code == 409

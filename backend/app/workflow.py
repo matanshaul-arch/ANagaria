@@ -11,7 +11,7 @@ import hmac
 import json
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,15 +24,33 @@ from .services import quote_view, store_quote, version_data
 SUBMITTED, REVISION, PAYMENT_PENDING, PAID = "SUBMITTED", "REVISION_PENDING_CUSTOMER", "PAYMENT_PENDING", "PAID"
 
 
-def submit(db: Session, user: User, conf: Configuration) -> Order:
+def lock(db: Session, order: Order) -> None:
+    """Take the order's row lock until commit and reread it, so two state changes cannot overwrite each other."""
+    db.execute(update(Order).where(Order.id == order.id).values(status=Order.status))
+    db.refresh(order)
+
+
+def submit(db: Session, user: User, conf: Configuration, seen: tuple[int, int | None] | None = None) -> Order:
     if conf.owner_id != user.id:
         raise error(403, "forbidden", "אפשר לשלוח רק עיצוב ששמור אצלכם")
     if conf.locked:
         raise error(409, "already_submitted", "העיצוב כבר נשלח לבדיקה")
+    if seen and seen[0] != conf.version:
+        raise error(409, "stale_version", "העיצוב השתנה בינתיים. בדקו אותו לפני השליחה.")
+    # Claim the design in one statement: two requests at once must not create two orders.
+    claimed = db.execute(update(Configuration)
+                         .where(Configuration.id == conf.id, Configuration.locked.is_(False),
+                                Configuration.version == conf.version)
+                         .values(locked=True, saved=True))
+    if claimed.rowcount != 1:  # type: ignore[attr-defined]
+        db.rollback()
+        raise error(409, "already_submitted", "העיצוב כבר נשלח או השתנה בינתיים. רעננו את הדף.")
     quote = store_quote(db, conf.id, conf.version)
+    if seen and seen[1] != quote.total:  # submitting accepts the price, so it must be the one on screen
+        db.rollback()
+        raise error(409, "price_changed", "המחיר התעדכן. בדקו את המחיר החדש ושלחו שוב.")
     order = Order(customer_id=user.id, config_id=conf.id, submitted_version=conf.version,
                   current_version=conf.version, current_quote_id=quote.id, status=SUBMITTED)
-    conf.locked = conf.saved = True
     db.add(order)
     db.flush()
     # Submitting is the customer's acceptance of exactly this version and quote.
@@ -43,8 +61,13 @@ def submit(db: Session, user: User, conf: Configuration) -> Order:
 
 
 def approve(db: Session, admin: User, order: Order, notes: str) -> Order:
+    lock(db, order)
     if order.status != SUBMITTED:
         raise error(409, "bad_state", "אפשר לאשר רק הזמנה שממתינה לבדיקה")
+    conf = db.get(Configuration, order.config_id)
+    assert conf is not None
+    if conf.version != order.current_version:
+        raise error(409, "unpublished_changes", "יש שינויים בעיצוב שעוד לא נשלחו ללקוח. שלחו גרסה מתוקנת.")
     db.add(ProfessionalReview(order_id=order.id, config_version=order.current_version, quote_id=order.current_quote_id,
                               reviewer_id=admin.id, outcome="approved", notes=notes))
     order.carpenter_note = notes
@@ -56,6 +79,7 @@ def approve(db: Session, admin: User, order: Order, notes: str) -> Order:
 
 
 def revise(db: Session, admin: User, order: Order, note: str) -> Order:
+    lock(db, order)
     if order.status not in (SUBMITTED, REVISION, PAYMENT_PENDING):
         raise error(409, "bad_state", "אי אפשר לתקן הזמנה במצב הזה")
     conf = db.get(Configuration, order.config_id)
@@ -77,6 +101,7 @@ def revise(db: Session, admin: User, order: Order, note: str) -> Order:
 def accept(db: Session, user: User, order: Order, version: int, quote_id: int) -> Order:
     if order.customer_id != user.id:
         raise error(404, "not_found", "ההזמנה לא נמצאה")
+    lock(db, order)
     if order.status != REVISION:
         raise error(409, "bad_state", "אין גרסה שממתינה לאישורכם")
     if version != order.current_version or quote_id != order.current_quote_id:
@@ -121,7 +146,7 @@ def sign(body: bytes) -> str:
 
 
 def verify_signature(body: bytes, signature: str | None) -> bool:
-    return bool(signature) and hmac.compare_digest(sign(body), signature or "")
+    return bool(signature) and hmac.compare_digest(sign(body).encode(), (signature or "").encode())
 
 
 def process_event(db: Session, body: bytes) -> str:
@@ -137,6 +162,9 @@ def process_event(db: Session, body: bytes) -> str:
 
     payment = db.scalars(select(Payment).where(Payment.provider_ref == ref)).first()
     order = db.get(Order, payment.order_id) if payment else None
+    if order is not None:
+        lock(db, order)
+        db.refresh(payment)
     if payment is None or order is None:
         result = "unknown_payment"
     elif payment.status != "pending":
@@ -174,7 +202,9 @@ def order_view(db: Session, order: Order, admin: bool = False) -> dict:
         "current": {"version": order.current_version, "data": version_data(db, order.config_id, order.current_version),
                     "quote": quote_view(cur_quote) if cur_quote else None},
         "payment": {"status": payment.status, "amount": payment.amount, "currency": payment.currency,
-                    "url": payment.url if payment.status == "pending" else None,
+                    "url": payment.url if payment.status == "pending" and settings.IS_DEV else None,
+                    # Only the development sandbox can take a payment until a provider exists (T06).
+                    "online": settings.IS_DEV,
                     "version": payment.config_version} if payment else None,
     }
     if admin:

@@ -7,7 +7,8 @@ def _env(name: str, default: str = "") -> str:
     return os.environ.get(name) or default
 
 
-APP_ENV = _env("APP_ENV", "development")
+# Unset means production: a deployment that forgets this must not open development shortcuts.
+APP_ENV = _env("APP_ENV", "production")
 IS_DEV = APP_ENV == "development"
 
 DATABASE_URL = _env("DATABASE_URL", "sqlite:///./dev.db")
@@ -18,7 +19,7 @@ if DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql
 SECRET_KEY = _env("SECRET_KEY")
 if not SECRET_KEY:
     if not IS_DEV:
-        raise RuntimeError("SECRET_KEY must be set outside development")
+        raise RuntimeError("SECRET_KEY must be set outside development (for a local run set APP_ENV=development)")
     SECRET_KEY = secrets.token_hex(32)  # dev only: tokens reset on restart
 
 TOKEN_TTL_SECONDS = int(_env("TOKEN_TTL_SECONDS", str(7 * 24 * 3600)))
@@ -37,6 +38,13 @@ WALL_PHOTO_DEMO = IS_DEV and _env("WALL_PHOTO_DEMO", "false") == "true"
 AI_MAX_TOOL_ROUNDS = int(_env("AI_MAX_TOOL_ROUNDS", "6"))
 # Requests per minute per client IP on the agent endpoint. Real quota is TBD (T16).
 AI_RATE_PER_MINUTE = int(_env("AI_RATE_PER_MINUTE", "12"))
+AI_DAILY_LIMIT = int(_env("AI_DAILY_LIMIT", "500"))  # example value: set by budget
+AI_DAILY_PER_IP = int(_env("AI_DAILY_PER_IP", "50"))  # example value
+
+# Login and registration attempts per minute per client IP.
+AUTH_RATE_PER_MINUTE = int(_env("AUTH_RATE_PER_MINUTE", "10"))
+# Proxies in front of the app that append to X-Forwarded-For. 0 means this app does not read the header itself (uvicorn still applies it from 127.0.0.1).
+TRUSTED_PROXY_HOPS = int(_env("TRUSTED_PROXY_HOPS", "0" if IS_DEV else "1"))
 
 # Payment provider is TBD (T06): only the built-in sandbox exists. Live payments are blocked.
 PAYMENT_MODE = _env("PAYMENT_MODE", "sandbox")

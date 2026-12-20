@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { cellWidth, doorCount, hasRail } from "./geometry.js";
+import { buildBackdrop } from "./backdrop.js";
 
 const M = (mm) => mm / 1000;
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
@@ -67,8 +68,17 @@ export class Viewer {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.domElement.setAttribute("aria-hidden", "true");
-    container.append(this.renderer.domElement);
+    const canvas3d = this.renderer.domElement;
+    canvas3d.tabIndex = 0;
+    canvas3d.setAttribute("role", "application");
+    canvas3d.setAttribute("aria-label", he("a11y_viewer"));
+    container.append(canvas3d);
+    this.description = document.createElement("p");
+    this.description.id = "viewer-description";
+    this.description.className = "sr-only";
+    container.append(this.description);
+    canvas3d.setAttribute("aria-describedby", this.description.id);
+    canvas3d.addEventListener("keydown", (event) => this._onKey(event));
     this.labels = new CSS2DRenderer();
     Object.assign(this.labels.domElement.style, { position: "absolute", inset: "0", zIndex: "1", pointerEvents: "none" });
     container.append(this.labels.domElement);
@@ -89,6 +99,9 @@ export class Viewer {
     this.scene.add(this.grid);
     this.root = new THREE.Group();
     this.scene.add(this.root);
+    this.backdrop = buildBackdrop(THREE);
+    this.backdropOn = true;
+    this.scene.add(this.backdrop.group);
 
     this.lineMat = new THREE.LineBasicMaterial({ color: css("--ink") });
     this.dashMat = new THREE.LineDashedMaterial({ color: css("--ink"), dashSize: 0.03, gapSize: 0.02 });
@@ -226,6 +239,7 @@ export class Viewer {
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
     const r = Math.max(size.x, size.y, size.z);
     this.controls.target.copy(center);
+    if (this.backdrop) this.backdrop.group.position.x = center.x;
     const walkin = this.data?.category === "walkin";
     // Distance that fits the largest side in the narrower field of view, plus margin for labels.
     const fov = THREE.MathUtils.degToRad(this.camera.fov) * Math.min(1, this.camera.aspect);
@@ -301,6 +315,7 @@ export class Viewer {
         helpers.push([object, object.visible]); object.visible = false;
       }
     });
+    if (this.backdrop) { helpers.push([this.backdrop.group, this.backdrop.group.visible]); this.backdrop.group.visible = false; }
     const gridVisible = this.grid.visible;
     this.grid.visible = false;
     try {
@@ -751,11 +766,17 @@ export class Viewer {
     });
   }
 
+  setBackdrop(on) {
+    this.backdropOn = on;
+    this._applyMode();
+  }
+
   _applyMode() {
     const lines = this.mode === "lines";
     this.scene.background = new THREE.Color(css(lines ? "--bg" : "--stage"));
     if (this.lighting && !lines) this.scene.background.multiplyScalar(0.55);
     this.grid.visible = lines;
+    if (this.backdrop) this.backdrop.group.visible = this.backdropOn && !lines;
     this.root.traverse((o) => {
       if (o.userData.edges) o.visible = lines;
       if (!o.isMesh || !o.userData.solid) return;
@@ -782,6 +803,29 @@ export class Viewer {
   }
 
   // ---------- interaction / loop ----------
+
+  describe(text) {
+    this.description.textContent = text;
+  }
+
+  // Keyboard equivalent of dragging and scrolling.
+  _onKey(event) {
+    // Browser zoom and history shortcuts stay with the browser.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const turn = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[event.key];
+    const zoom = { "+": 0.9, "=": 0.9, "-": 1.1 }[event.key];
+    if (!turn && !zoom) return;
+    event.preventDefault();
+    this.finishAssembly();
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const view = new THREE.Spherical().setFromVector3(offset);
+    if (turn) {
+      view.theta += turn[0];
+      view.phi = Math.max(0.1, Math.min(this.controls.maxPolarAngle, view.phi + turn[1]));
+    } else view.radius = Math.max(0.5, Math.min(30, view.radius * zoom));
+    this.camera.position.copy(this.controls.target).add(offset.setFromSpherical(view));
+    this.controls.update();
+  }
 
   _bindPointer() {
     const el = this.renderer.domElement, ray = new THREE.Raycaster(), v = new THREE.Vector2();
@@ -875,6 +919,7 @@ export class Viewer {
       }
       this.controls.update();
       this._magicFrame(now);
+      if (!reducedMotion.matches && this.backdrop.group.visible) this.backdrop.float(now);
       this.renderer.render(this.scene, this.camera);
       this.labels.render(this.scene, this.camera);
       requestAnimationFrame(tick);

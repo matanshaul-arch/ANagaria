@@ -41,6 +41,7 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 
 .stage { flex: 1; position: relative; background: var(--stage); min-width: 0; }
 .stage canvas { display: block; }
+#backdrop-btn[aria-pressed="true"] { border-color: var(--gr); font-weight: 700; }
 .stage .tools { position: absolute; top: 14px; inset-inline-start: 14px; display: flex; gap: 10px; z-index: 2; flex-wrap: wrap; }
 .lighting-toggle { background: var(--bg); }
 .lighting-toggle[aria-pressed="true"] { background: #624017; border-color: #a77a39; color: #fff4d8; }
@@ -61,7 +62,7 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
               display: flex; gap: 12px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
 .issue-card p { margin: 0; flex: 1; font-size: 14px; }
 .issue-card strong { color: var(--bad); }
-.stage .hint { position: absolute; bottom: 10px; inset-inline: 0; text-align: center; font-size: 13px; color: var(--mut); z-index: 2; pointer-events: none; }
+.stage .hint { position: absolute; bottom: 10px; inset-inline: 0; text-align: center; font-size: 13px; color: var(--ink); background: color-mix(in srgb, var(--bg) 88%, transparent); z-index: 2; pointer-events: none; }
 
 .chat { width: 340px; flex: none; border-inline-start: 1px solid var(--ln); display: flex; flex-direction: column; min-height: 0; }
 .chat.collapsed { width: 64px; align-items: center; padding-top: 12px; gap: 12px; }
@@ -146,3 +147,8 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 .stage-extras { position: absolute; bottom: 40px; inset-inline-end: 14px; z-index: 2; background: var(--paper, #fff); padding: 8px; border-radius: 8px; max-height: 45%; overflow: auto; }
 .stage-extras summary { cursor: pointer; }
 .stage-extras[open] .btn { margin: 4px; }
+
+.history { display: inline-flex; gap: 6px; }
+.measure-guide summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; }
+.measure-guide ul { margin: 0 0 8px; padding-inline-start: 20px; }
+.measure-guide li { margin-bottom: 4px; }
