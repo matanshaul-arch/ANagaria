@@ -117,6 +117,9 @@ def update_profile(customer_id: int, body: ProfileIn, admin: User = Depends(requ
         profile.tags = body.tags or []
     if "stage_override" in body.model_fields_set:  # an explicit null returns to the stage taken from the orders
         profile.stage_override = body.stage_override
+        # Choosing the stage the orders already give is the same as no choice, so later orders still move the customer.
+        if profile.stage_override and profile.stage_override == crm.customer_rows(db, None, user.id)[0]["derived_stage"]:
+            profile.stage_override = None
     profile.updated_at = now()
     audit(db, admin.id, "crm.profile.update", f"customer:{user.id}", fields=changed)
     db.commit()

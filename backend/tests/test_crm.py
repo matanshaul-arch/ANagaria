@@ -1,6 +1,6 @@
 """CRM scenarios from docs/CRM-SCENARIOS.md. Numbers in the test names match that table."""
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from alembic import command
@@ -474,3 +474,26 @@ def test_45_demo_data_runs_once_and_only_in_development(tmp_path):
     assert len(emails) == 9 and all(e.endswith("@example.com") for e in emails)
     refused = run_demo(tmp_path / "other", {"APP_ENV": "production", "SECRET_KEY": "x" * 40, "PAYMENT_WEBHOOK_SECRET": "y" * 40})
     assert refused.returncode != 0 and not (tmp_path / "other" / "demo.db").exists()
+
+
+# review findings, round 2
+def test_choosing_the_derived_stage_clears_the_override(client, admin_headers):
+    person = register(client)
+    url = f"{CRM}/customers/{person['id']}"
+    r = client.patch(url, json={"stage_override": "lead"}, headers=admin_headers)  # lead is what the orders give
+    assert r.status_code == 200 and r.json()["stage_override"] is None
+    assert client.patch(url, json={"stage_override": "lost"}, headers=admin_headers).json()["stage_override"] == "lost"
+
+
+def test_reports_ignore_the_admins_own_orders(client, admin_headers):
+    before = overview(client, admin_headers)
+    order = submit(client, new_design(client, admin_headers), admin_headers).json()
+    client.post(f"{API}/admin/orders/{order['id']}/review", json={}, headers=admin_headers)
+    after = overview(client, admin_headers)
+    assert after["open_offers"] == before["open_offers"] and after["conversion"] == before["conversion"]
+
+
+def test_weeks_follow_the_israeli_calendar():
+    from datetime import datetime, timezone
+    assert crm.local_date(datetime(2026, 12, 20, 23, 30)) == date(2026, 12, 21)  # naive UTC, already Monday in Jerusalem
+    assert crm.local_date(datetime(2026, 12, 20, 23, 30, tzinfo=timezone.utc)) == date(2026, 12, 21)

@@ -11,23 +11,23 @@ const stageCell = (c) => {
   const note = stageNote(c);
   return esc(stageName(c.stage)) + (note ? `<br><span class="small ${note.attention ? "crm-overdue" : ""}">${he("crm_by_orders")} ${esc(stageName(note.derived))}${note.attention ? ` · ${he("crm_live_order")}` : ""}</span>` : "");
 };
-const day = (iso) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
+const day = (iso) => (iso ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso).toLocaleDateString("he-IL") : "");
 const stageOptions = (selected, first) => `<option value="">${first}</option>` +
   STAGES.map((s) => `<option value="${s}" ${s === selected ? "selected" : ""}>${esc(stageName(s))}</option>`).join("");
 
 export async function crmView(view) {
   const state = { q: "", stage: "", tag: "", due: "", offset: 0 };
   const SCREENS = ["board", "list", "reports"];
+  const NAV = { board: he("crm_nav_board"), list: he("crm_nav_list"), reports: he("crm_nav_reports") };
   const nav = (active) => `<nav class="crm-nav" aria-label="${he("crm_nav")}">${SCREENS.map((s) =>
-    `<button class="btn" data-screen="${s}" ${s === active ? 'aria-current="page"' : ""}>${he(`crm_nav_${s}`)}</button>`).join("")}</nav>`;
+    `<button class="btn" data-screen="${s}" ${s === active ? 'aria-current="page"' : ""}>${NAV[s]}</button>`).join("")}</nav>`;
   const wireNav = () => view.querySelectorAll("[data-screen]").forEach((b) =>
     b.addEventListener("click", () => run({ board, list, reports }[b.dataset.screen])));
 
   async function board() {
     const { columns } = await api("/admin/crm/board?per_stage=20");
     view.innerHTML = `<h2>${he("crm_title")}</h2>${nav("board")}<h3>${he("crm_board_title")}</h3>
-      <p class="small">${he("crm_board_hint")}</p><div role="status" class="sr-only" id="crm-live"></div>
-      <div class="crm-board">${columns.map((col) => `<section class="crm-col" aria-labelledby="col-${col.stage}">
+      <p class="small">${he("crm_board_hint")}</p><div class="crm-board">${columns.map((col) => `<section class="crm-col" aria-labelledby="col-${col.stage}">
         <h3 id="col-${col.stage}">${esc(stageName(col.stage))} <span class="small">(${col.total})</span></h3>
         ${col.items.length ? col.items.map((c) => `<div class="crm-card">
           <button class="btn sm" data-open="${c.id}">${esc(c.name || he("crm_no_name"))}</button>
@@ -39,11 +39,15 @@ export async function crmView(view) {
     wireNav();
     view.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => run(() => card(b.dataset.open))));
     view.querySelectorAll("[data-move]").forEach((select) => select.addEventListener("change", async () => {
-      const customer = columns.flatMap((col) => col.items).find((c) => String(c.id) === select.dataset.move);
-      // Moving to the stage the orders already give clears the manual choice, so later orders move the customer again.
-      const override = select.value === customer.derived_stage ? null : select.value;
-      await act(() => api(`/admin/crm/customers/${select.dataset.move}`, { method: "PATCH", body: { stage_override: override } }),
-        async () => { await board(); toast(he("crm_moved")); });
+      // The server clears the choice when it equals the stage the orders give, so a stale board cannot store a wrong one.
+      try {
+        await api(`/admin/crm/customers/${select.dataset.move}`, { method: "PATCH", body: { stage_override: select.value } });
+        await board();
+        toast(he("crm_moved"));
+      } catch (err) {
+        await board(); // show where the customer really is
+        toast(err.message);
+      }
     }));
   }
 

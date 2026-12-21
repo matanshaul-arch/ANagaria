@@ -3,11 +3,12 @@
 Runs the real flows in-process (register, design, submit, review, pay), so prices and stages come from the same
 code as production. Development only, and it never repeats itself. All addresses are on example.com."""
 import json
+import os
 import sys
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import settings, workflow
 from .db import SessionLocal, User
@@ -87,13 +88,18 @@ def build(client: TestClient, admin: dict) -> int:
 def main() -> None:
     if not settings.IS_DEV:
         sys.exit("demo_data runs only with APP_ENV=development")
+    if not settings.DATABASE_URL.startswith("sqlite") and os.environ.get("DEMO_DB_OK") != "1":
+        sys.exit("demo_data writes only to a local SQLite file; set DEMO_DB_OK=1 to use another database you are sure is a demo")
     if not (settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD):
         sys.exit("set ADMIN_EMAIL and ADMIN_PASSWORD in the environment first")
     with TestClient(app) as client:  # the context manager runs startup, so migrations and the admin account exist
         with SessionLocal() as db:
-            if db.scalar(select(User).where(User.email == email(0))):
+            have = db.scalar(select(func.count()).select_from(User).where(User.email.in_([email(i) for i in range(len(PEOPLE))])))
+            if have == len(PEOPLE):
                 print("demo data is already there; nothing was added")
                 return
+            if have:
+                sys.exit("demo data is half there from an earlier failed run; use a fresh database")
         login = client.post(f"{API}/auth/login", json={"email": settings.ADMIN_EMAIL, "password": settings.ADMIN_PASSWORD})
         login.raise_for_status()
         print(f"added {build(client, bearer(login.json()['token']))} demo customers")

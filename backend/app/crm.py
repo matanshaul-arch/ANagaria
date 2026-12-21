@@ -3,7 +3,7 @@ import csv
 import io
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
@@ -20,13 +20,24 @@ log = logging.getLogger(__name__)
 PHONE = re.compile(r"^\+?\d[\d ()-]*$")
 
 
-def today() -> date:
+def local_zone():
     try:
         from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo("Asia/Jerusalem")).date()
+        return ZoneInfo("Asia/Jerusalem")
     except Exception:  # no time zone database on this machine
-        log.warning("no Asia/Jerusalem time zone data (install tzdata); task dates use UTC")
-        return now().date()
+        log.warning("no Asia/Jerusalem time zone data (install tzdata); dates use UTC")
+        return timezone.utc
+
+
+def today() -> date:
+    return datetime.now(local_zone()).date()
+
+
+def local_date(stamp: datetime) -> date:
+    """The Israeli calendar date of a stored time. SQLite returns naive UTC, Postgres returns aware values."""
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(local_zone()).date()
 
 
 def like_pattern(text: str) -> str:
@@ -143,26 +154,28 @@ WEEKS = 8
 def overview(db: Session, rows: list[dict]) -> dict:
     """Numbers for the reports screen. Revenue counts paid payments only, in whole shekels like the quotes."""
     day = today()
-    first_week = day - timedelta(days=day.weekday() + 7 * (WEEKS - 1))
+    first_week = day - timedelta(days=(day.weekday() + 1) % 7 + 7 * (WEEKS - 1))  # weeks start on Sunday
     weeks = [{"week_start": (first_week + timedelta(days=7 * i)).isoformat(), "customers": 0, "orders": 0} for i in range(WEEKS)]
 
     def bucket(stamp):
-        index = (stamp.date() - first_week).days // 7
+        index = (local_date(stamp) - first_week).days // 7
         return weeks[index] if 0 <= index < WEEKS else None
 
-    since = datetime.combine(first_week, datetime.min.time())
+    since = datetime.combine(first_week - timedelta(days=1), datetime.min.time())  # a day of slack; bucket() decides
     for stamp in db.scalars(select(User.created_at).where(User.role == "customer", User.created_at >= since)):
         if (week := bucket(stamp)):
             week["customers"] += 1
-    for stamp in db.scalars(select(Order.created_at).where(Order.created_at >= since)):
+    for stamp in db.scalars(select(Order.created_at).join(User, User.id == Order.customer_id).where(
+            User.role == "customer", Order.created_at >= since)):
         if (week := bucket(stamp)):
             week["orders"] += 1
 
     revenue, paid_orders = db.execute(select(func.coalesce(func.sum(Payment.amount), 0), func.count(func.distinct(Payment.order_id)))
-                                      .where(Payment.status == "paid")).one()
+                                      .select_from(Payment).join(Order, Order.id == Payment.order_id)
+                                      .join(User, User.id == Order.customer_id).where(Payment.status == "paid", User.role == "customer")).one()
     paying = db.scalar(select(func.count(func.distinct(Order.customer_id))).join(Payment, Payment.order_id == Order.id)
-                       .where(Payment.status == "paid"))
-    open_offers = db.scalar(select(func.count()).select_from(Order).where(Order.status.in_(
+                       .join(User, User.id == Order.customer_id).where(Payment.status == "paid", User.role == "customer"))
+    open_offers = db.scalar(select(func.count()).select_from(Order).join(User, User.id == Order.customer_id).where(User.role == "customer", Order.status.in_(
         (workflow.SUBMITTED, workflow.REVISION, workflow.PAYMENT_PENDING))))
     by_stage = {stage: 0 for stage in STAGES}
     for r in rows:
