@@ -41,7 +41,7 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 
 .stage { flex: 1; position: relative; background: var(--stage); min-width: 0; }
 .stage canvas { display: block; }
-#backdrop-btn[aria-pressed="true"] { border-color: var(--gr); font-weight: 700; }
+#backdrop-btn[aria-pressed="true"], #room-btn[aria-pressed="true"] { border-color: var(--gr); font-weight: 700; }
 .stage .tools { position: absolute; top: 14px; inset-inline-start: 14px; display: flex; gap: 10px; z-index: 2; flex-wrap: wrap; }
 .lighting-toggle { background: var(--bg); }
 .lighting-toggle[aria-pressed="true"] { background: #624017; border-color: #a77a39; color: #fff4d8; }

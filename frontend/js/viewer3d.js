@@ -6,6 +6,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { cellWidth, doorCount, hasRail } from "./geometry.js";
 import { buildBackdrop } from "./backdrop.js";
+import { buildRoom } from "./room.js";
 
 const M = (mm) => mm / 1000;
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
@@ -99,9 +100,10 @@ export class Viewer {
     this.scene.add(this.grid);
     this.root = new THREE.Group();
     this.scene.add(this.root);
-    this.backdrop = buildBackdrop(THREE);
+    this.backdrops = { magic: buildBackdrop(THREE), room: buildRoom(THREE) };
+    this.backdrop = this.backdrops.room;
     this.backdropOn = true;
-    this.scene.add(this.backdrop.group);
+    for (const one of Object.values(this.backdrops)) this.scene.add(one.group);
 
     this.lineMat = new THREE.LineBasicMaterial({ color: css("--ink") });
     this.dashMat = new THREE.LineDashedMaterial({ color: css("--ink"), dashSize: 0.03, gapSize: 0.02 });
@@ -239,7 +241,8 @@ export class Viewer {
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
     const r = Math.max(size.x, size.y, size.z);
     this.controls.target.copy(center);
-    if (this.backdrop) this.backdrop.group.position.x = center.x;
+    for (const one of Object.values(this.backdrops)) one.group.position.x = one === this.backdrops.room ? 0 : center.x;
+    this.backdrops.room.fit(box);
     const walkin = this.data?.category === "walkin";
     // Distance that fits the largest side in the narrower field of view, plus margin for labels.
     const fov = THREE.MathUtils.degToRad(this.camera.fov) * Math.min(1, this.camera.aspect);
@@ -315,7 +318,7 @@ export class Viewer {
         helpers.push([object, object.visible]); object.visible = false;
       }
     });
-    if (this.backdrop) { helpers.push([this.backdrop.group, this.backdrop.group.visible]); this.backdrop.group.visible = false; }
+    for (const one of Object.values(this.backdrops)) { helpers.push([one.group, one.group.visible]); one.group.visible = false; }
     const gridVisible = this.grid.visible;
     this.grid.visible = false;
     try {
@@ -771,12 +774,26 @@ export class Viewer {
     this._applyMode();
   }
 
+  // "room" is the realistic bedroom, "magic" the enchanted hall.
+  setBackdropStyle(style) {
+    this.backdrop = this.backdrops[style] || this.backdrops.room;
+    this._applyMode();
+  }
+
   _applyMode() {
     const lines = this.mode === "lines";
     this.scene.background = new THREE.Color(css(lines ? "--bg" : "--stage"));
     if (this.lighting && !lines) this.scene.background.multiplyScalar(0.55);
     this.grid.visible = lines;
-    if (this.backdrop) this.backdrop.group.visible = this.backdropOn && !lines;
+    for (const one of Object.values(this.backdrops)) one.group.visible = one === this.backdrop && this.backdropOn && !lines;
+    const day = this.backdrop.light;
+    this.ambient.color.setHex(day ? day.sky : 0xffffff);
+    this.ambient.groundColor.setHex(day ? day.ground : 0x8a7a66);
+    const evening = this.lighting && !lines ? 0.55 : 1; // dimmer room, so the cabinet lighting shows
+    this.ambient.intensity = (day ? day.ambient : 1.6) * evening;
+    this.sun.color.setHex(day ? day.sun : 0xffffff);
+    this.sun.intensity = (day ? day.sunPower : 1.6) * evening;
+    if (this.backdrops.room.setNight) this.backdrops.room.setNight(this.lighting);
     this.root.traverse((o) => {
       if (o.userData.edges) o.visible = lines;
       if (!o.isMesh || !o.userData.solid) return;
@@ -919,7 +936,7 @@ export class Viewer {
       }
       this.controls.update();
       this._magicFrame(now);
-      if (!reducedMotion.matches && this.backdrop.group.visible) this.backdrop.float(now);
+      if (!reducedMotion.matches && this.backdrop.float && this.backdrop.group.visible) this.backdrop.float(now);
       this.renderer.render(this.scene, this.camera);
       this.labels.render(this.scene, this.camera);
       requestAnimationFrame(tick);

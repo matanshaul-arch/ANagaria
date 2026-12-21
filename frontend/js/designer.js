@@ -94,6 +94,10 @@ async function start() {
     },
     onSampleSelect: () => { $("#sample-status").textContent = (he("designer_js_0182")); }
   });
+  if (localStorage.getItem("backdropStyle") === "magic") {
+    $("#room-btn").setAttribute("aria-pressed", "false");
+    viewer.setBackdropStyle("magic");
+  }
   if (localStorage.getItem("backdrop") === "off") {
     $("#backdrop-btn").setAttribute("aria-pressed", "false");
     viewer.setBackdrop(false);
@@ -398,6 +402,12 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); });
+$("#room-btn").addEventListener("click", (e) => {
+  const room = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  e.currentTarget.setAttribute("aria-pressed", String(room));
+  localStorage.setItem("backdropStyle", room ? "room" : "magic");
+  viewer.setBackdropStyle(room ? "room" : "magic");
+});
 $("#backdrop-btn").addEventListener("click", (e) => {
   const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
   e.currentTarget.setAttribute("aria-pressed", String(on));
