@@ -110,6 +110,10 @@ def journey(front, api):
         # CRM: find the customer, read the card, add a note and a follow-up task.
         admin.goto(front + "/admin.html?tab=crm")
         expect(admin.get_by_role("heading", name="ניהול לקוחות")).to_be_visible()
+        expect(admin.locator(".crm-col")).to_have_count(7)  # the board opens first, one column per stage
+        admin.get_by_role("button", name="דוחות").click()
+        expect(admin.locator(".crm-kpis li")).to_have_count(7)
+        admin.get_by_role("button", name="רשימה").click()
         admin.locator('#crm-filter input[name="q"]').fill("e2e-customer")
         admin.locator('#crm-filter input[name="q"]').press("Enter")
         admin.get_by_role("button", name="לקוח בדיקה").click()

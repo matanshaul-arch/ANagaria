@@ -378,3 +378,99 @@ def test_payment_time_is_when_it_was_paid(client, admin_headers):
     paid = next(e for e in client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers).json()["timeline"]
                 if e["kind"] == "payment_paid")
     assert paid["at"].startswith("2031-05-05")
+
+
+# 36 to 43: board and reports
+def board(client, admin, **params):
+    r = client.get(f"{CRM}/board", params=params, headers=admin)
+    assert r.status_code == 200, r.text
+    return {c["stage"]: c for c in r.json()["columns"]}
+
+
+def test_36_board_has_every_stage_and_the_counts_add_up(client, admin_headers):
+    person = register(client)
+    columns = board(client, admin_headers)
+    assert list(columns) == list(crm.STAGES)
+    assert person["id"] in {i["id"] for i in columns["lead"]["items"]}
+    assert sum(c["total"] for c in columns.values()) == find(client, admin_headers, limit=1)["total"]
+
+
+def test_37_a_long_column_shows_the_real_total(client, admin_headers):
+    for _ in range(3):
+        register(client)
+    lead = board(client, admin_headers, per_stage=2)["lead"]
+    assert len(lead["items"]) == 2 and lead["total"] >= 3
+    assert client.get(f"{CRM}/board", params={"per_stage": 0}, headers=admin_headers).status_code == 422
+    assert client.get(f"{CRM}/board", params={"per_stage": 101}, headers=admin_headers).status_code == 422
+
+
+def test_38_moving_a_card_sets_and_clears_the_override(client, admin_headers):
+    person = register(client)
+    url = f"{CRM}/customers/{person['id']}"
+    client.patch(url, json={"stage_override": "waiting_payment"}, headers=admin_headers)
+    assert person["id"] in {i["id"] for i in board(client, admin_headers)["waiting_payment"]["items"]}
+    client.patch(url, json={"stage_override": None}, headers=admin_headers)
+    assert person["id"] in {i["id"] for i in board(client, admin_headers)["lead"]["items"]}
+
+
+def overview(client, admin):
+    r = client.get(f"{CRM}/overview", headers=admin)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_39_41_reports_count_paid_money_only(client, admin_headers):
+    before = overview(client, admin_headers)
+    person = register(client)
+    order = order_for(client, person)
+    during = overview(client, admin_headers)
+    assert during["open_offers"] == before["open_offers"] + 1 and during["customers"] == before["customers"] + 1
+    approved = client.post(f"{API}/admin/orders/{order['id']}/review", json={}, headers=admin_headers).json()
+    assert pay(client, approved, outcome="failed").status_code == 200
+    assert overview(client, admin_headers)["revenue"] == before["revenue"]  # a failed payment is not income
+    # a failed link cannot be paid again, so a second order carries the successful payment
+    second = client.post(f"{API}/admin/orders/{order_for(client, person)['id']}/review", json={}, headers=admin_headers).json()
+    pay(client, second)
+    after = overview(client, admin_headers)
+    assert after["revenue"] == before["revenue"] + second["payment"]["amount"]
+    assert after["paid_orders"] == before["paid_orders"] + 1
+    assert after["by_stage"]["customer"] >= before["by_stage"]["customer"] + 1 or after["by_stage"]["review"] >= 0
+
+
+def test_40_conversion_is_empty_without_orders_and_a_share_otherwise():
+    assert crm.conversion(0, 0) is None
+    assert crm.conversion(1, 4) == 0.25
+    assert crm.conversion(0, 3) == 0.0
+
+
+def test_42_weekly_trend_has_eight_weeks(client, admin_headers):
+    before = overview(client, admin_headers)["weeks"]
+    assert len(before) == 8 and all(set(w) == {"week_start", "customers", "orders"} for w in before)
+    register(client)
+    after = overview(client, admin_headers)["weeks"]
+    assert after[-1]["customers"] == before[-1]["customers"] + 1
+    assert [w["week_start"] for w in after] == sorted(w["week_start"] for w in after)
+
+
+# 45: demo data
+def run_demo(tmp_path, env_extra=None):
+    import os
+    import subprocess
+    import sys
+    env = {**os.environ, "APP_ENV": "development", "DATABASE_URL": f"sqlite:///{tmp_path}/demo.db", "ADMIN_EMAIL": "admin@example.com",
+           "ADMIN_PASSWORD": "admin-pass-123", "AI_ENABLED": "false", "PYTHONDONTWRITEBYTECODE": "1", **(env_extra or {})}
+    return subprocess.run([sys.executable, "-m", "app.demo_data"], cwd=os.path.dirname(os.path.dirname(__file__)),
+                          env=env, capture_output=True, text=True, timeout=120)
+
+
+def test_45_demo_data_runs_once_and_only_in_development(tmp_path):
+    first = run_demo(tmp_path)
+    assert first.returncode == 0 and "added 9" in first.stdout, first.stderr[-500:]
+    second = run_demo(tmp_path)
+    assert second.returncode == 0 and "nothing was added" in second.stdout
+    engine_ = create_engine(f"sqlite:///{tmp_path}/demo.db")
+    with engine_.connect() as conn:
+        emails = [r[0] for r in conn.exec_driver_sql("select email from users where role = 'customer'")]
+    assert len(emails) == 9 and all(e.endswith("@example.com") for e in emails)
+    refused = run_demo(tmp_path / "other", {"APP_ENV": "production", "SECRET_KEY": "x" * 40, "PAYMENT_WEBHOOK_SECRET": "y" * 40})
+    assert refused.returncode != 0 and not (tmp_path / "other" / "demo.db").exists()

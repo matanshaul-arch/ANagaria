@@ -2,7 +2,7 @@
 // Every piece of customer-written text is escaped (esc) before it is placed in the page.
 import { he } from "./strings.he.js";
 import { api, download } from "./api.js";
-import { LABELS, esc, toast } from "./ui.js";
+import { LABELS, esc, money, toast } from "./ui.js";
 import { EVENT_KINDS, STAGES, parseTags, stageNote, tagsText, taskClass } from "./crm-model.mjs";
 
 const PAGE = 25;
@@ -17,6 +17,52 @@ const stageOptions = (selected, first) => `<option value="">${first}</option>` +
 
 export async function crmView(view) {
   const state = { q: "", stage: "", tag: "", due: "", offset: 0 };
+  const SCREENS = ["board", "list", "reports"];
+  const nav = (active) => `<nav class="crm-nav" aria-label="${he("crm_nav")}">${SCREENS.map((s) =>
+    `<button class="btn" data-screen="${s}" ${s === active ? 'aria-current="page"' : ""}>${he(`crm_nav_${s}`)}</button>`).join("")}</nav>`;
+  const wireNav = () => view.querySelectorAll("[data-screen]").forEach((b) =>
+    b.addEventListener("click", () => run({ board, list, reports }[b.dataset.screen])));
+
+  async function board() {
+    const { columns } = await api("/admin/crm/board?per_stage=20");
+    view.innerHTML = `<h2>${he("crm_title")}</h2>${nav("board")}<h3>${he("crm_board_title")}</h3>
+      <p class="small">${he("crm_board_hint")}</p><div role="status" class="sr-only" id="crm-live"></div>
+      <div class="crm-board">${columns.map((col) => `<section class="crm-col" aria-labelledby="col-${col.stage}">
+        <h3 id="col-${col.stage}">${esc(stageName(col.stage))} <span class="small">(${col.total})</span></h3>
+        ${col.items.length ? col.items.map((c) => `<div class="crm-card">
+          <button class="btn sm" data-open="${c.id}">${esc(c.name || he("crm_no_name"))}</button>
+          <span class="small" dir="ltr">${esc(c.phone)}</span>
+          <label class="small">${he("crm_move_to")}<select data-move="${c.id}">${STAGES.map((s) =>
+            `<option value="${s}" ${s === col.stage ? "selected" : ""}>${esc(stageName(s))}</option>`).join("")}</select></label>
+          </div>`).join("") : `<p class="muted small">${he("crm_board_empty")}</p>`}
+        ${col.total > col.items.length ? `<p class="small">${he("crm_board_more")} ${col.total - col.items.length}</p>` : ""}</section>`).join("")}</div>`;
+    wireNav();
+    view.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => run(() => card(b.dataset.open))));
+    view.querySelectorAll("[data-move]").forEach((select) => select.addEventListener("change", async () => {
+      const customer = columns.flatMap((col) => col.items).find((c) => String(c.id) === select.dataset.move);
+      // Moving to the stage the orders already give clears the manual choice, so later orders move the customer again.
+      const override = select.value === customer.derived_stage ? null : select.value;
+      await act(() => api(`/admin/crm/customers/${select.dataset.move}`, { method: "PATCH", body: { stage_override: override } }),
+        async () => { await board(); toast(he("crm_moved")); });
+    }));
+  }
+
+  async function reports() {
+    const o = await api("/admin/crm/overview");
+    const kpi = (label, value, help = "") => `<li><span class="small">${label}</span><strong>${value}</strong>${help ? `<span class="small">${help}</span>` : ""}</li>`;
+    view.innerHTML = `<h2>${he("crm_title")}</h2>${nav("reports")}<h3>${he("crm_reports_title")}</h3>
+      <ul class="crm-kpis">${kpi(he("crm_kpi_customers"), o.customers)}${kpi(he("crm_kpi_open"), o.open_offers)}
+        ${kpi(he("crm_kpi_paid"), o.paid_orders)}${kpi(he("crm_kpi_revenue"), money(o.revenue))}
+        ${kpi(he("crm_kpi_conversion"), o.conversion == null ? "—" : `${Math.round(o.conversion * 100)}%`, he("crm_kpi_conversion_help"))}
+        ${kpi(he("crm_kpi_overdue"), o.overdue_tasks)}${kpi(he("crm_kpi_today"), o.due_today_tasks)}</ul>
+      <h3>${he("crm_by_stage")}</h3>
+      <table class="spec"><tr>${STAGES.map((s) => `<th scope="col">${esc(stageName(s))}</th>`).join("")}</tr>
+        <tr>${STAGES.map((s) => `<td>${o.by_stage[s]}</td>`).join("")}</tr></table>
+      <h3>${he("crm_weeks")}</h3>
+      <table class="spec"><tr><th scope="col">${he("crm_week_of")}</th><th scope="col">${he("crm_new_customers")}</th><th scope="col">${he("crm_new_orders")}</th></tr>
+        ${o.weeks.map((w) => `<tr><th scope="row">${day(w.week_start)}</th><td>${w.customers}</td><td>${w.orders}</td></tr>`).join("")}</table>`;
+    wireNav();
+  }
 
   async function list() {
     const query = new URLSearchParams({ limit: PAGE, offset: state.offset });
@@ -24,7 +70,7 @@ export async function crmView(view) {
     const [page, today, late] = await Promise.all([
       api(`/admin/crm/customers?${query}`), api("/admin/crm/tasks?due=today"), api("/admin/crm/tasks?due=overdue")]);
     const follow = [...late.items, ...today.items], more = late.total + today.total - follow.length;
-    view.innerHTML = `<h2>${he("crm_title")}</h2>
+    view.innerHTML = `<h2>${he("crm_title")}</h2>${nav("list")}
       <section aria-labelledby="crm-follow"><h3 id="crm-follow">${he("crm_follow_up")}</h3>
         ${follow.length ? `<ul class="crm-tasks">${follow.map((t) => `<li class="${taskClass(t)}">
           <button class="btn sm" data-open="${t.customer_id}">${esc(t.customer || he("crm_no_name"))}</button> ${esc(t.title)}
@@ -53,6 +99,7 @@ export async function crmView(view) {
         <button class="btn sm" data-page="1" ${state.offset + PAGE < page.total ? "" : "disabled"}>${he("crm_next")}</button></p>`
         : `<p class="muted">${he("crm_empty")}</p>`}`;
 
+    wireNav();
     const form = view.querySelector("#crm-filter");
     form.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -163,5 +210,5 @@ export async function crmView(view) {
     try { await screen(); } catch (err) { view.innerHTML = `<div class="alert" role="alert">${esc(err.message)}</div>`; }
   }
 
-  await list();
+  await board();
 }

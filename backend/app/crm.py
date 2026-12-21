@@ -3,13 +3,13 @@ import csv
 import io
 import logging
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from . import workflow
-from .db import CustomerProfile, CrmTask, Order, User, now
+from .db import CustomerProfile, CrmTask, Order, Payment, User, now
 
 # Stage codes. The Hebrew names live in the frontend (strings.he.js).
 STAGES = ("lead", "review", "waiting_customer", "waiting_payment", "customer", "lost", "dormant")
@@ -121,3 +121,55 @@ def export_csv(rows: list[dict]) -> bytes:
         writer.writerow([r[c] if c == "phone" and PHONE.match(r[c]) else csv_cell("; ".join(r["tags"]) if c == "tags" else r[c])
                          for c in EXPORT_COLUMNS])
     return ("\ufeff" + out.getvalue()).encode("utf-8")
+
+
+def conversion(paying_customers: int, customers_with_orders: int) -> float | None:
+    """Share of customers who ordered and then paid. Empty (None) when nobody has ordered yet."""
+    return round(paying_customers / customers_with_orders, 3) if customers_with_orders else None
+
+
+def board(rows: list[dict], per_stage: int) -> list[dict]:
+    """One column per stage: the real count and the first per_stage customers."""
+    columns = []
+    for stage in STAGES:
+        mine = [r for r in rows if r["stage"] == stage]
+        columns.append({"stage": stage, "total": len(mine), "items": mine[:per_stage]})
+    return columns
+
+
+WEEKS = 8
+
+
+def overview(db: Session, rows: list[dict]) -> dict:
+    """Numbers for the reports screen. Revenue counts paid payments only, in whole shekels like the quotes."""
+    day = today()
+    first_week = day - timedelta(days=day.weekday() + 7 * (WEEKS - 1))
+    weeks = [{"week_start": (first_week + timedelta(days=7 * i)).isoformat(), "customers": 0, "orders": 0} for i in range(WEEKS)]
+
+    def bucket(stamp):
+        index = (stamp.date() - first_week).days // 7
+        return weeks[index] if 0 <= index < WEEKS else None
+
+    since = datetime.combine(first_week, datetime.min.time())
+    for stamp in db.scalars(select(User.created_at).where(User.role == "customer", User.created_at >= since)):
+        if (week := bucket(stamp)):
+            week["customers"] += 1
+    for stamp in db.scalars(select(Order.created_at).where(Order.created_at >= since)):
+        if (week := bucket(stamp)):
+            week["orders"] += 1
+
+    revenue, paid_orders = db.execute(select(func.coalesce(func.sum(Payment.amount), 0), func.count(func.distinct(Payment.order_id)))
+                                      .where(Payment.status == "paid")).one()
+    paying = db.scalar(select(func.count(func.distinct(Order.customer_id))).join(Payment, Payment.order_id == Order.id)
+                       .where(Payment.status == "paid"))
+    open_offers = db.scalar(select(func.count()).select_from(Order).where(Order.status.in_(
+        (workflow.SUBMITTED, workflow.REVISION, workflow.PAYMENT_PENDING))))
+    by_stage = {stage: 0 for stage in STAGES}
+    for r in rows:
+        by_stage[r["stage"]] += 1
+    return {
+        "customers": len(rows), "open_offers": open_offers, "paid_orders": paid_orders, "revenue": int(revenue),
+        "conversion": conversion(paying, sum(1 for r in rows if r["orders"])),
+        "overdue_tasks": sum(r["overdue_tasks"] for r in rows), "due_today_tasks": sum(r["due_today_tasks"] for r in rows),
+        "by_stage": by_stage, "weeks": weeks,
+    }

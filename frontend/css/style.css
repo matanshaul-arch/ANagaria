@@ -128,3 +128,14 @@ main:has(.steps-band) ~ .site-foot { margin-top: 0; }
 .crm-notes p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .crm-overdue { color: var(--bad); font-weight: 600; }
 .crm-done { color: var(--mut); text-decoration: line-through; }
+
+.crm-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.crm-nav .btn[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.crm-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.crm-col { border: 1px solid var(--ln); border-radius: var(--r-btn); padding: 10px; display: grid; gap: 8px; }
+.crm-col h3 { margin: 0; font-size: 1rem; }
+.crm-card { border: 1px solid var(--ln); border-radius: var(--r-btn); padding: 8px 10px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.crm-card select { max-width: 100%; }
+.crm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.crm-kpis li { border: 1px solid var(--ln); border-radius: var(--r-btn); padding: 12px; display: grid; gap: 4px; }
+.crm-kpis strong { font-size: 1.5rem; }

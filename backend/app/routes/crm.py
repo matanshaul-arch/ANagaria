@@ -35,6 +35,18 @@ def _page(rows: list[dict], limit: int, offset: int) -> dict:
     return {"total": len(rows), "items": rows[offset:offset + limit]}
 
 
+# ---------- board and reports ----------
+
+@router.get("/board")
+def pipeline(per_stage: int = Query(20, ge=1, le=100), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return {"columns": crm.board(crm.customer_rows(db), per_stage)}
+
+
+@router.get("/overview")
+def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return crm.overview(db, crm.customer_rows(db))
+
+
 # ---------- customers ----------
 
 @router.get("/customers")
