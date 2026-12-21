@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import services, settings
+from .. import crm, services, settings
 from ..db import CatalogModel, Material, User, get_db
 from ..rules import active_rules
 from ..security import (RateLimiter, client_ip, error, hash_password, make_token, require_user,
@@ -32,14 +32,22 @@ class LoginIn(BaseModel):
 
 
 def user_view(user: User) -> dict:
-    return {"id": user.id, "name": user.name, "email": user.email, "phone": user.phone, "role": user.role}
+    return {"id": user.id, "name": user.name, "email": crm.visible_email(user.email), "phone": user.phone, "role": user.role}
 
 
 @router.post("/auth/register", dependencies=[Depends(limit_auth)])
 def register(body: RegisterIn, db: Session = Depends(get_db)):
-    user = User(name=body.name.strip(), email=body.email.lower(), phone=body.phone.strip(),
-                password_hash=hash_password(body.password))
-    db.add(user)
+    email = body.email.lower()
+    # A lead the carpenter typed in has no password yet. Registering with the same email takes over that account, so the
+    # history stays with the person. Only a customer account without a password can be taken over, never an admin or a used one.
+    user = db.scalars(select(User).where(User.email == email, User.role == "customer",
+                                         User.password_hash == crm.UNUSABLE_PASSWORD).with_for_update()).first()
+    if user is not None:
+        user.name, user.password_hash = body.name.strip(), hash_password(body.password)
+        user.phone = body.phone.strip() or user.phone
+    else:
+        user = User(name=body.name.strip(), email=email, phone=body.phone.strip(), password_hash=hash_password(body.password))
+        db.add(user)
     try:
         db.commit()
     except IntegrityError as exc:

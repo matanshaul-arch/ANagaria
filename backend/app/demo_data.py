@@ -81,6 +81,15 @@ def build(client: TestClient, admin: dict) -> int:
         if goes_to in ("payment", "revision", "review", "lead"):
             due = date.today() + timedelta(days=-1 if i % 2 else 0)
             client.post(f"{crm}/tasks", json={"title": "להתקשר ללקוח", "due_on": due.isoformat()}, headers=admin).raise_for_status()
+        client.post(f"{crm}/interactions", json={"kind": "call", "direction": "in", "summary": "התקשר לברר על ארון הזזה"},
+                    headers=admin).raise_for_status()
+        if goes_to in ("payment", "revision"):
+            client.post(f"{crm}/interactions", json={"kind": "message", "summary": "נשלחה הצעת מחיר בווטסאפ", "follow_up_on":
+                        (date.today() + timedelta(days=3)).isoformat()}, headers=admin).raise_for_status()
+        made += 1
+    for body in ({"name": "אילנה רוזן", "phone": "052-1000010", "source": "טלפון", "note": "התקשרה אחרי שראתה ארון אצל שכנים"},
+                 {"name": "גיל אורבך", "phone": "052-1000011", "email": "demo-lead-gil@example.com", "source": "תערוכה", "tags": ["דירה חדשה"]}):
+        client.post(f"{API}/admin/crm/customers", json=body, headers=admin).raise_for_status()  # typed in by hand, no password
         made += 1
     return made
 

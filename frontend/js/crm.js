@@ -3,7 +3,7 @@
 import { he } from "./strings.he.js";
 import { api, download } from "./api.js";
 import { LABELS, esc, money, toast } from "./ui.js";
-import { EVENT_KINDS, STAGES, parseTags, stageNote, tagsText, taskClass } from "./crm-model.mjs";
+import { CONTACT_KINDS, EVENT_KINDS, STAGES, parseTags, stageNote, tagsText, taskClass } from "./crm-model.mjs";
 
 const PAGE = 25;
 const stageName = (stage) => he(`crm_stage_${stage}`);
@@ -20,9 +20,41 @@ export async function crmView(view) {
   const SCREENS = ["board", "list", "reports"];
   const NAV = { board: he("crm_nav_board"), list: he("crm_nav_list"), reports: he("crm_nav_reports") };
   const nav = (active) => `<nav class="crm-nav" aria-label="${he("crm_nav")}">${SCREENS.map((s) =>
-    `<button class="btn" data-screen="${s}" ${s === active ? 'aria-current="page"' : ""}>${NAV[s]}</button>`).join("")}</nav>`;
-  const wireNav = () => view.querySelectorAll("[data-screen]").forEach((b) =>
-    b.addEventListener("click", () => run({ board, list, reports }[b.dataset.screen])));
+    `<button class="btn" data-screen="${s}" ${s === active ? 'aria-current="page"' : ""}>${NAV[s]}</button>`).join("")}
+    <button class="btn primary" data-new-lead>${he("crm_new_lead")}</button></nav>`;
+  const wireNav = () => {
+    view.querySelectorAll("[data-screen]").forEach((b) => b.addEventListener("click", () => run({ board, list, reports }[b.dataset.screen])));
+    view.querySelector("[data-new-lead]").onclick = () => run(newLead);
+  };
+
+  async function newLead() {
+    view.innerHTML = `<h2>${he("crm_title")}</h2>${nav("")}<h3>${he("crm_lead_title")}</h3><p class="small">${he("crm_lead_help")}</p>
+      <form id="crm-lead-form">
+        <div class="field"><label for="lead-name">${he("crm_lead_name")}</label><input id="lead-name" name="name" maxlength="120" required></div>
+        <div class="field"><label for="lead-phone">${he("crm_lead_phone")}</label><input id="lead-phone" name="phone" type="tel" maxlength="40" dir="ltr"></div>
+        <div class="field"><label for="lead-email">${he("crm_lead_email")}</label><input id="lead-email" name="email" type="email" maxlength="200" dir="ltr"></div>
+        <div class="field"><label for="lead-source">${he("crm_source")}</label><input id="lead-source" name="source" maxlength="40"></div>
+        <div class="field"><label for="lead-tags">${he("crm_tags")}</label><input id="lead-tags" name="tags" aria-describedby="lead-tags-help">
+          <span class="help" id="lead-tags-help">${he("crm_tags_help")}</span></div>
+        <div class="field"><label for="lead-note">${he("crm_lead_note")}</label><textarea id="lead-note" name="note" rows="3" maxlength="2000"></textarea></div>
+        <button class="btn primary">${he("crm_lead_save")}</button>
+      </form>`;
+    wireNav();
+    view.querySelector("#crm-lead-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        const made = await api("/admin/crm/customers", { method: "POST", body: {
+          name: f.name.value, phone: f.phone.value, email: f.email.value || null, source: f.source.value,
+          tags: parseTags(f.tags.value), note: f.note.value } });
+        await card(made.id);
+        toast(he("crm_lead_created"));
+      } catch (err) {
+        toast(err.message);
+        if (err.status === 409 && err.body.customer_id) { toast(he("crm_lead_exists")); await card(err.body.customer_id); }
+      }
+    });
+  }
 
   async function board() {
     const { columns } = await api("/admin/crm/board?per_stage=20");
@@ -93,12 +125,12 @@ export async function crmView(view) {
       <p class="small" role="status">${he("crm_total")}${page.total}</p>
       ${page.items.length ? `<table class="spec"><tr><th scope="col">${he("crm_name")}</th><th scope="col">${he("crm_email")}</th>
         <th scope="col">${he("crm_phone")}</th><th scope="col">${he("crm_stage")}</th><th scope="col">${he("crm_tags")}</th>
-        <th scope="col">${he("crm_open_tasks")}</th><th scope="col">${he("crm_orders")}</th></tr>
+        <th scope="col">${he("crm_open_tasks")}</th><th scope="col">${he("crm_last_contact")}</th><th scope="col">${he("crm_orders")}</th></tr>
         ${page.items.map((c) => `<tr><td><button class="btn sm" data-open="${c.id}">${esc(c.name || he("crm_no_name"))}</button></td>
           <td dir="ltr">${esc(c.email)}</td><td dir="ltr">${esc(c.phone)}</td><td>${stageCell(c)}</td>
           <td>${esc(tagsText(c.tags))}</td>
           <td class="${c.overdue_tasks ? "crm-overdue" : ""}">${c.open_tasks}${c.next_due ? ` · ${day(c.next_due)}` : ""}</td>
-          <td>${c.orders}</td></tr>`).join("")}</table>
+          <td>${day(c.last_contact) || "—"}</td><td>${c.orders}</td></tr>`).join("")}</table>
         <p><button class="btn sm" data-page="-1" ${state.offset ? "" : "disabled"}>${he("crm_prev")}</button>
         <button class="btn sm" data-page="1" ${state.offset + PAGE < page.total ? "" : "disabled"}>${he("crm_next")}</button></p>`
         : `<p class="muted">${he("crm_empty")}</p>`}`;
@@ -165,6 +197,22 @@ export async function crmView(view) {
           <span class="small">${day(t.due_on)}${t.overdue ? ` · ${he("crm_task_overdue")}` : ""}</span></li>`).join("")}</ul>`
           : `<p class="muted">${he("crm_task_none")}</p>`}</section>
 
+      <section aria-labelledby="crm-contacts-h"><h3 id="crm-contacts-h">${he("crm_contacts")}</h3>
+        <form id="crm-contact-form">
+          <div class="field"><label for="ct-kind">${he("crm_contact_kind")}</label><select id="ct-kind" name="kind">${CONTACT_KINDS.map((k) =>
+            `<option value="${k}">${he(`crm_contact_${k}`)}</option>`).join("")}</select></div>
+          <div class="field"><label for="ct-dir">${he("crm_contact_direction")}</label><select id="ct-dir" name="direction">
+            <option value="out">${he("crm_contact_out")}</option><option value="in">${he("crm_contact_in")}</option></select></div>
+          <div class="field"><label for="ct-summary">${he("crm_contact_summary")}</label><textarea id="ct-summary" name="summary" rows="3" maxlength="2000" required></textarea></div>
+          <div class="field"><label for="ct-when">${he("crm_contact_when")}</label><input id="ct-when" name="when" type="datetime-local"></div>
+          <div class="field"><label for="ct-follow">${he("crm_contact_follow")}</label><input id="ct-follow" name="follow" type="date"></div>
+          <button class="btn primary">${he("crm_contact_add")}</button>
+        </form>
+        ${c.interactions.length ? `<ul class="crm-notes">${c.interactions.map((i) => `<li><p>${esc(i.summary)}</p>
+          <p class="small">${he(`crm_contact_${i.kind}`)} · ${he(`crm_contact_${i.direction}`)} · ${day(i.occurred_at)}
+          <button class="btn sm" data-delete-contact="${i.id}">${he("crm_contact_delete")}</button></p></li>`).join("")}</ul>`
+          : `<p class="muted">${he("crm_contact_none")}</p>`}</section>
+
       <section aria-labelledby="crm-notes-h"><h3 id="crm-notes-h">${he("crm_notes")}</h3>
         <form id="crm-note-form">
           <div class="field"><label for="crm-note">${he("crm_note_body")}</label><textarea id="crm-note" name="body" rows="3" maxlength="2000" required></textarea></div>
@@ -194,6 +242,16 @@ export async function crmView(view) {
       const f = e.target;
       act(() => api(`/admin/crm/customers/${id}/tasks`, { method: "POST", body: { title: f.title.value, due_on: f.due_on.value } }), again());
     });
+    view.querySelector("#crm-contact-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target;
+      act(() => api(`/admin/crm/customers/${id}/interactions`, { method: "POST", body: {
+        kind: f.kind.value, direction: f.direction.value, summary: f.summary.value,
+        occurred_at: f.when.value || null, follow_up_on: f.follow.value || null } }), again());
+    });
+    view.querySelectorAll("[data-delete-contact]").forEach((b) => b.addEventListener("click", () => {
+      if (confirm(he("crm_contact_confirm"))) act(() => api(`/admin/crm/interactions/${b.dataset.deleteContact}`, { method: "DELETE" }), again(he("crm_contact_deleted")));
+    }));
     view.querySelector("#crm-note-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const f = e.target;

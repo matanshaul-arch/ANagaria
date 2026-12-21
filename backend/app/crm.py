@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from . import workflow
-from .db import CustomerProfile, CrmTask, Order, Payment, User, now
+from .db import CrmInteraction, CustomerProfile, CrmTask, Order, Payment, User, now
 
 # Stage codes. The Hebrew names live in the frontend (strings.he.js).
 STAGES = ("lead", "review", "waiting_customer", "waiting_payment", "customer", "lost", "dormant")
@@ -27,6 +27,20 @@ def local_zone():
     except Exception:  # no time zone database on this machine
         log.warning("no Asia/Jerusalem time zone data (install tzdata); dates use UTC")
         return timezone.utc
+
+
+# A lead typed in by hand may have no email. The account still needs a unique one, which can never receive mail.
+PLACEHOLDER_DOMAIN = "@lead.invalid"
+UNUSABLE_PASSWORD = "!"  # not a valid scrypt string, so no password ever matches it
+
+
+def visible_email(email: str) -> str:
+    return "" if email.endswith(PLACEHOLDER_DOMAIN) else email
+
+
+def digits(phone: str) -> str:
+    """The last nine digits, so 050-1234567 and +972 50 123 4567 are the same number."""
+    return re.sub(r"\D", "", phone)[-9:]
 
 
 def today() -> date:
@@ -76,7 +90,8 @@ def customer_rows(db: Session, q: str | None = None, user_id: int | None = None)
         users = users.where(User.id == user_id)
     if q:
         pattern = like_pattern(q)
-        users = users.where(User.name.ilike(pattern, escape="\\") | User.email.ilike(pattern, escape="\\")
+        users = users.where(User.name.ilike(pattern, escape="\\")
+                            | (User.email.ilike(pattern, escape="\\") & ~User.email.like(f"%{PLACEHOLDER_DOMAIN}"))
                             | User.phone.ilike(pattern, escape="\\"))
     people = list(db.scalars(users))
 
@@ -89,6 +104,8 @@ def customer_rows(db: Session, q: str | None = None, user_id: int | None = None)
                         func.coalesce(func.sum(case((CrmTask.due_on == day, 1), else_=0)), 0),
                         func.min(CrmTask.due_on)).where(CrmTask.done_at.is_(None)).group_by(CrmTask.customer_id)
     tasks = {row[0]: row[1:] for row in db.execute(open_tasks).all()}
+    contact = dict(db.execute(select(CrmInteraction.customer_id, func.max(CrmInteraction.occurred_at))
+                              .group_by(CrmInteraction.customer_id)).all())
 
     rows = []
     for u in people:
@@ -96,7 +113,8 @@ def customer_rows(db: Session, q: str | None = None, user_id: int | None = None)
         derived = ORDER_STAGE.get(status[u.id], "review") if u.id in status else "lead"
         total, overdue, due_today, next_due = tasks.get(u.id, (0, 0, 0, None))
         rows.append({
-            "id": u.id, "name": u.name, "email": u.email, "phone": u.phone, "created_at": u.created_at.isoformat(),
+            "id": u.id, "name": u.name, "email": visible_email(u.email), "phone": u.phone,
+            "last_contact": contact[u.id].isoformat() if u.id in contact else None, "created_at": u.created_at.isoformat(),
             "orders": counts.get(u.id, 0), "derived_stage": derived,
             "stage_override": profile.stage_override if profile else None,
             "stage": (profile.stage_override if profile and profile.stage_override else derived),

@@ -204,6 +204,20 @@ class CrmNote(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class CrmInteraction(Base):
+    """One contact with a customer: a call, a meeting or a message. Written by the carpenter only."""
+    __tablename__ = "crm_interactions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(20))  # call | meeting | message
+    direction: Mapped[str] = mapped_column(String(10))  # in | out
+    summary: Mapped[str] = mapped_column(Text)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class CrmTask(Base):
     __tablename__ = "crm_tasks"
     __table_args__ = (Index("ix_crm_tasks_open", "done_at", "due_on"),)

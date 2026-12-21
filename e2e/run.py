@@ -127,6 +127,23 @@ def journey(front, api):
         task = admin.get_by_label("לחזור ללקוח")
         task.check()
         expect(admin.get_by_label("לחזור ללקוח")).to_be_checked()
+        expect(admin.locator(".crm-done")).to_have_count(1)  # the card has been redrawn
+        # contact log: shown as plain text, and a follow-up date makes a task
+        admin.locator("#ct-summary").fill("שיחה על <i>ארון</i>")
+        admin.locator("#ct-follow").fill("2030-02-02")
+        admin.get_by_role("button", name="תיעוד קשר").click()
+        expect(admin.get_by_text("שיחה על <i>ארון</i>", exact=True)).to_be_visible()
+        expect(admin.get_by_label("מעקב: שיחה על <i>ארון</i>")).to_be_visible()
+        # a lead typed in by hand opens on its own card, and sits in the lead column of the board
+        admin.get_by_role("button", name="חזרה לרשימה").click() if admin.get_by_role("button", name="חזרה לרשימה").count() else None
+        admin.goto(front + "/admin.html?tab=crm")
+        admin.get_by_role("button", name="ליד חדש").click()
+        admin.locator("#lead-name").fill("ליד ידני")
+        admin.locator("#lead-phone").fill("052-7009999")
+        admin.get_by_role("button", name="יצירת ליד").click()
+        expect(admin.get_by_role("heading", name="ליד ידני")).to_be_visible()
+        admin.goto(front + "/admin.html?tab=crm")
+        expect(admin.locator('[aria-labelledby="col-lead"]').get_by_text("ליד ידני")).to_be_visible()
         if errors:
             raise AssertionError(errors)
         browser.close()

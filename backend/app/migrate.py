@@ -13,7 +13,7 @@ from .db import Base, engine
 
 
 # Tables added after baseline 0001. A legacy database is compared with the baseline only.
-LATER_TABLES = {"customer_profiles", "crm_notes", "crm_tasks"}
+LATER_TABLES = {"customer_profiles", "crm_notes", "crm_tasks", "crm_interactions"}
 
 
 def baseline_metadata() -> MetaData:

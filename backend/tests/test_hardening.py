@@ -88,7 +88,7 @@ def test_oversized_unsigned_token_is_401(client, token):
 def test_adopt_stays_valid_only_while_later_revisions_keep_the_schema():
     """adopt compares a legacy database with today's models. Revisit it before adding a schema revision."""
     versions = Path(__file__).resolve().parents[1] / "migrations" / "versions"
-    assert sorted(p.name[:4] for p in versions.glob("0*.py")) == ["0001", "0002", "0003"]
+    assert sorted(p.name[:4] for p in versions.glob("0*.py")) == ["0001", "0002", "0003", "0004"]
 
 
 def test_row_level_security_covers_every_table(monkeypatch):
@@ -101,9 +101,12 @@ def test_row_level_security_covers_every_table(monkeypatch):
     monkeypatch.setattr(rls, "op", type("Op", (), {"get_bind": lambda self: postgres,
                                                    "execute": lambda self, sql: statements.append(sql)})())
     rls.upgrade()
-    later = importlib.util.spec_from_file_location("crm", path.with_name("0003_crm.py"))
-    crm = importlib.util.module_from_spec(later)
-    later.loader.exec_module(crm)
-    # Every table is covered by the revision that created it (0003 enables its own).
-    assert set(rls.TABLES) | set(crm.TABLES) == set(Base.metadata.tables) | {"alembic_version"}
+    later_tables = set()
+    for name in ("0003_crm.py", "0004_crm_interactions.py"):
+        later = importlib.util.spec_from_file_location(name, path.with_name(name))
+        module = importlib.util.module_from_spec(later)
+        later.loader.exec_module(module)
+        later_tables |= set(module.TABLES)
+    # Every table is covered by the revision that created it (0003 and 0004 enable their own).
+    assert set(rls.TABLES) | later_tables == set(Base.metadata.tables) | {"alembic_version"}
     assert len(statements) == len(rls.TABLES)

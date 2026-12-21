@@ -1,14 +1,15 @@
 """CRM for the carpenter (admin only): customer cards, notes, follow-up tasks, search and export."""
-from datetime import date
+import secrets
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import crm
-from ..db import (CrmNote, CrmTask, CustomerAcceptance, CustomerProfile, Order, Payment, PaymentEvent,
+from ..db import (CrmInteraction, CrmNote, CrmTask, CustomerAcceptance, CustomerProfile, Order, Payment, PaymentEvent,
                   ProfessionalReview, User, audit, get_db, now)
 from ..security import error, require_admin
 
@@ -78,6 +79,9 @@ def customer_card(customer_id: int, admin: User = Depends(require_admin), db: Se
         for p in payments:
             at = happened.get((p.provider_ref, p.status), p.created_at)
             events.append({"at": at.isoformat(), "kind": f"payment_{p.status}", "order_id": p.order_id})
+    contacts = list(db.scalars(select(CrmInteraction).where(CrmInteraction.customer_id == user.id)
+                               .order_by(CrmInteraction.occurred_at.desc(), CrmInteraction.id.desc())))
+    events += [{"at": i.occurred_at.isoformat(), "kind": f"interaction_{i.kind}", "order_id": i.order_id} for i in contacts]
     notes = db.execute(select(CrmNote, User.name).join(User, User.id == CrmNote.author_id)
                        .where(CrmNote.customer_id == user.id).order_by(CrmNote.id.desc())).all()
     tasks = db.scalars(select(CrmTask).where(CrmTask.customer_id == user.id)
@@ -86,9 +90,15 @@ def customer_card(customer_id: int, admin: User = Depends(require_admin), db: Se
             "orders_list": [{"id": o.id, "status": o.status, "created_at": o.created_at.isoformat(),
                              "updated_at": o.updated_at.isoformat()} for o in orders],
             "timeline": sorted(events, key=lambda e: e["at"], reverse=True),
+            "interactions": [_interaction_view(i) for i in contacts],
             "notes": [{"id": n.id, "order_id": n.order_id, "body": n.body, "author": author,
                        "created_at": n.created_at.isoformat()} for n, author in notes],
             "tasks": [_task_view(t) for t in tasks]}
+
+
+def _interaction_view(i: CrmInteraction) -> dict:
+    return {"id": i.id, "order_id": i.order_id, "kind": i.kind, "direction": i.direction, "summary": i.summary,
+            "occurred_at": i.occurred_at.isoformat()}
 
 
 class ProfileIn(BaseModel):
@@ -124,6 +134,130 @@ def update_profile(customer_id: int, body: ProfileIn, admin: User = Depends(requ
     audit(db, admin.id, "crm.profile.update", f"customer:{user.id}", fields=changed)
     db.commit()
     return crm.customer_rows(db, user_id=user.id)[0]
+
+
+# ---------- manual lead ----------
+
+class LeadIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(max_length=120)
+    phone: str = Field("", max_length=40)
+    email: EmailStr | None = None
+    source: str = Field("", max_length=40)
+    tags: list[str] = []
+    note: str = Field("", max_length=2000)
+
+    @field_validator("name", "phone", "source", "note")
+    @classmethod
+    def _strip(cls, value):
+        return value.strip()
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value):
+        if not value:
+            raise ValueError("name is required")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, value):
+        if value and not crm.PHONE.match(value):
+            raise ValueError("invalid phone")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, tags):
+        return crm.clean_tags(tags)
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, value):
+        return str(value).lower() if value else None
+
+
+@router.post("/customers", status_code=201)
+def create_lead(body: LeadIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """A person who phoned or walked in. It is a customer account with no password: it cannot sign in, and if the
+    person registers later with the same email, that account is taken over and keeps this history."""
+    if not body.phone and not body.email:
+        raise error(422, "contact_required", "יש להזין טלפון או אימייל")
+    if body.email:
+        clash = db.scalars(select(User).where(User.email == body.email)).first()
+        if clash is not None:
+            raise error(409, "duplicate", "כבר קיים לקוח עם האימייל הזה", customer_id=clash.id if clash.role == "customer" else None)
+    if body.phone:
+        wanted = crm.digits(body.phone)
+        for other in db.scalars(select(User).where(User.role == "customer")):
+            if other.phone and wanted and crm.digits(other.phone) == wanted:
+                raise error(409, "duplicate", "כבר קיים לקוח עם הטלפון הזה", customer_id=other.id)
+    user = User(name=body.name, phone=body.phone, role="customer", password_hash=crm.UNUSABLE_PASSWORD,
+                email=body.email or f"lead-{secrets.token_hex(8)}{crm.PLACEHOLDER_DOMAIN}")
+    db.add(user)
+    db.flush()
+    db.add(CustomerProfile(user_id=user.id, source=body.source, tags=body.tags, stage_override=None))
+    if body.note:
+        db.add(CrmNote(customer_id=user.id, author_id=admin.id, body=body.note))
+    audit(db, admin.id, "crm.lead.create", f"customer:{user.id}")
+    db.commit()
+    return crm.customer_rows(db, user_id=user.id)[0]
+
+
+# ---------- contact log ----------
+
+class InteractionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["call", "meeting", "message"]
+    direction: Literal["in", "out"] = "out"
+    summary: str = Field(max_length=2000)
+    occurred_at: datetime | None = None
+    order_id: int | None = None
+    follow_up_on: date | None = None
+
+    @field_validator("summary")
+    @classmethod
+    def _summary(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("empty summary")
+        return value
+
+
+@router.post("/customers/{customer_id}/interactions", status_code=201)
+def log_interaction(customer_id: int, body: InteractionIn, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    user = _customer(db, customer_id)
+    _own_order(db, user.id, body.order_id)
+    when = body.occurred_at or now()
+    if when.tzinfo is None:  # a time typed without a zone is Israeli local time
+        when = when.replace(tzinfo=crm.local_zone())
+    if when > now() + timedelta(minutes=5):
+        raise error(422, "future_contact", "אי אפשר לתעד קשר שעוד לא קרה")
+    item = CrmInteraction(customer_id=user.id, order_id=body.order_id, author_id=admin.id, kind=body.kind,
+                          direction=body.direction, summary=body.summary, occurred_at=when)
+    db.add(item)
+    db.flush()
+    task_id = None
+    if body.follow_up_on:
+        task = CrmTask(customer_id=user.id, order_id=body.order_id, title=("מעקב: " + body.summary)[:200],
+                       due_on=body.follow_up_on, created_by=admin.id)
+        db.add(task)
+        db.flush()
+        task_id = task.id
+    audit(db, admin.id, "crm.interaction.create", f"customer:{user.id}", interaction_id=item.id)
+    db.commit()
+    return {**_interaction_view(item), "task_id": task_id}
+
+
+@router.delete("/interactions/{interaction_id}", status_code=204)
+def delete_interaction(interaction_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    item = db.get(CrmInteraction, interaction_id)
+    if item is None:
+        raise error(404, "not_found", "הרישום לא נמצא")
+    audit(db, admin.id, "crm.interaction.delete", f"customer:{item.customer_id}", interaction_id=item.id)
+    db.delete(item)  # a follow-up task made from it stays: the work is still to be done
+    db.commit()
+    return Response(status_code=204)
 
 
 # ---------- notes ----------
