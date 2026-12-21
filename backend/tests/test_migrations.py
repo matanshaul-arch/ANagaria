@@ -21,7 +21,7 @@ def test_legacy_requires_verified_adoption(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
     monkeypatch.setattr(migrate, "engine", engine)
     try:
-        Base.metadata.create_all(engine)  # Simulate the former create_all schema.
+        migrate.baseline_metadata().create_all(engine)  # Simulate the former create_all schema.
         with pytest.raises(RuntimeError, match="Unversioned"):
             migrate.manage("upgrade")
         migrate.manage("adopt")
@@ -35,7 +35,7 @@ def test_drifted_legacy_schema_is_not_stamped(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'drift.db'}")
     monkeypatch.setattr(migrate, "engine", engine)
     try:
-        Base.metadata.create_all(engine)
+        migrate.baseline_metadata().create_all(engine)
         with engine.begin() as connection:
             connection.exec_driver_sql("ALTER TABLE users ADD COLUMN unexpected TEXT")
         with pytest.raises(RuntimeError, match="differs"):

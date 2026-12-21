@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import agent, seed, settings
-from .routes import admin, configs, orders, public
+from .routes import admin, configs, crm, orders, public
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("api")
@@ -55,7 +55,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
                          "request_id": getattr(request.state, "rid", None)}, status_code=422)
 
 
-for router in (public.router, configs.router, orders.router, admin.router, agent.router):
+for router in (public.router, configs.router, orders.router, admin.router, crm.router, agent.router):
     app.include_router(router, prefix="/api/v1")
 
 

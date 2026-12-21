@@ -3,13 +3,14 @@ import { he } from "./strings.he.js";
 import { api, auth } from "./api.js";
 import { orderColumns, orderDate } from "./order-board.mjs";
 import { setupNesting } from "./nesting.js";
+import { crmView } from "./crm.js";
 import { authModal, elevationSVG, esc, footer, header, LABELS, materialNames, money, priceLines, specRows, specTable, toast } from "./ui.js";
 
 header("admin");
 footer();
 const params = new URLSearchParams(location.search);
 const view = document.getElementById("view");
-const TABS = { orders: (he("account_js_0034")), customers: (he("admin_js_0038")), catalog: (he("admin_js_0039")), materials: (he("admin_js_0040")), pricing: (he("admin_js_0041")), constraints: (he("admin_js_0042")) };
+const TABS = { orders: (he("account_js_0034")), customers: (he("admin_js_0038")), crm: he("crm_tab"), catalog: (he("admin_js_0039")), materials: (he("admin_js_0040")), pricing: (he("admin_js_0041")), constraints: (he("admin_js_0042")) };
 let tab = params.get("tab") || "orders", names = {};
 
 function tabs() {
@@ -232,7 +233,7 @@ async function boot() {
   names = await materialNames();
   try {
     if (params.get("order")) return await orderDetail(params.get("order"));
-    await { orders, customers, catalog, materials, pricing: () => rules("pricing"), constraints: () => rules("constraints") }[tab]?.();
+    await { orders, customers, crm: () => crmView(view), catalog, materials, pricing: () => rules("pricing"), constraints: () => rules("constraints") }[tab]?.();
   } catch (err) {
     view.innerHTML = `<div class="alert" role="alert">${esc(err.message)}</div>`;
   }

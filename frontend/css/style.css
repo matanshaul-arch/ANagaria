@@ -121,3 +121,10 @@ table.spec tr.changed td, table.spec tr.changed th { background: var(--grs); }
 .steps b { font-size: 18px; }
 .steps span { color: var(--mut); }
 main:has(.steps-band) ~ .site-foot { margin-top: 0; }
+
+/* CRM (admin) */
+.crm-tasks, .crm-notes { list-style: none; padding: 0; display: grid; gap: 8px; }
+.crm-notes li { border: 1px solid var(--ln); border-radius: var(--r-btn); padding: 10px 14px; }
+.crm-notes p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.crm-overdue { color: var(--bad); font-weight: 600; }
+.crm-done { color: var(--mut); text-decoration: line-through; }

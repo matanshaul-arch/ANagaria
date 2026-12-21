@@ -106,6 +106,23 @@ def journey(front, api):
         expect(page.get_by_text("התשלום התקבל.", exact=False)).to_be_visible()
         admin.goto(front + "/admin.html")
         expect(admin.locator(".board-card").first).to_be_visible()
+
+        # CRM: find the customer, read the card, add a note and a follow-up task.
+        admin.goto(front + "/admin.html?tab=crm")
+        expect(admin.get_by_role("heading", name="ניהול לקוחות")).to_be_visible()
+        admin.locator('#crm-filter input[name="q"]').fill("e2e-customer")
+        admin.locator('#crm-filter input[name="q"]').press("Enter")
+        admin.get_by_role("button", name="לקוח בדיקה").click()
+        expect(admin.get_by_role("region", name="ציר זמן").get_by_text("התשלום התקבל")).to_be_visible()
+        admin.locator("#crm-note").fill("ביקש שנתקשר בבוקר <b>x</b>")
+        admin.get_by_role("button", name="הוספת הערה").click()
+        expect(admin.get_by_text("ביקש שנתקשר בבוקר <b>x</b>", exact=True)).to_be_visible()  # shown as text
+        admin.locator('#crm-task-form input[name="title"]').fill("לחזור ללקוח")
+        admin.locator('#crm-task-form input[name="due_on"]').fill("2030-01-01")
+        admin.get_by_role("button", name="הוספת משימה").click()
+        task = admin.get_by_label("לחזור ללקוח")
+        task.check()
+        expect(admin.get_by_label("לחזור ללקוח")).to_be_checked()
         if errors:
             raise AssertionError(errors)
         browser.close()

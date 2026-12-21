@@ -1,0 +1,347 @@
+"""CRM scenarios from docs/CRM-SCENARIOS.md. Numbers in the test names match that table."""
+import uuid
+from datetime import timedelta
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, event, select
+
+from app import crm, migrate
+from app.db import AuditEvent, Base, SessionLocal, User, engine
+from app.main import app
+
+from .conftest import auth
+from .test_flow import API, change, new_design, pay, submit
+
+CRM = f"{API}/admin/crm"
+
+
+def register(client, name="לקוח CRM", phone="050-1112222"):
+    email = f"crm-{uuid.uuid4().hex[:10]}@example.com"
+    body = client.post(f"{API}/auth/register", json={"name": name, "email": email, "phone": phone,
+                                                     "password": "secret-pass"}).json()
+    return {"headers": auth(body["token"]), "id": body["user"]["id"], "email": email}
+
+
+def find(client, admin, **params):
+    r = client.get(f"{CRM}/customers", params=params, headers=admin)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def stage_of(client, admin, person):
+    return find(client, admin, q=person["email"])["items"][0]["stage"]
+
+
+def order_for(client, person):
+    return submit(client, new_design(client, person["headers"]), person["headers"]).json()
+
+
+# 1
+def test_1_every_crm_route_rejects_guests_and_customers(client, customer):
+    paths = [(method.upper(), path) for path, item in app.openapi()["paths"].items()
+             if path.startswith(f"{API}/admin/crm") for method in item]
+    assert len(paths) >= 8
+    for method, path in paths:
+        url = path.replace("{customer_id}", "1").replace("{note_id}", "1").replace("{task_id}", "1")
+        for headers, allowed in (({}, {401}), (customer, {403}), (auth("not.a.token"), {401})):
+            r = client.request(method, url, headers=headers, json={} if method in ("POST", "PATCH") else None)
+            assert r.status_code in allowed, (method, path, r.status_code)
+
+
+# 2
+def test_2_new_customer_is_a_lead(client, admin_headers):
+    person = register(client)
+    row = find(client, admin_headers, q=person["email"])["items"][0]
+    assert row["stage"] == "lead" and row["orders"] == 0
+
+
+# 3
+def test_3_stage_follows_the_order(client, admin_headers):
+    person = register(client)
+    order = order_for(client, person)
+    assert stage_of(client, admin_headers, person) == "review"
+    order = client.post(f"{API}/admin/orders/{order['id']}/review", json={}, headers=admin_headers).json()
+    assert stage_of(client, admin_headers, person) == "waiting_payment"
+    assert pay(client, order).json()["result"] == "paid"
+    assert stage_of(client, admin_headers, person) == "customer"
+
+
+def test_3_revision_waits_for_the_customer(client, admin_headers):
+    person = register(client)
+    conf = new_design(client, person["headers"])
+    order = submit(client, conf, person["headers"]).json()
+    current = client.get(f"{API}/configurations/{conf['id']}", headers=admin_headers).json()
+    change(client, current, "set_appearance", {"material": "walnut"}, admin_headers)
+    client.post(f"{API}/admin/orders/{order['id']}/revision", json={}, headers=admin_headers)
+    assert stage_of(client, admin_headers, person) == "waiting_customer"
+
+
+# 4
+def test_4_the_latest_order_decides(client, admin_headers):
+    person = register(client)
+    first = order_for(client, person)
+    order = client.post(f"{API}/admin/orders/{first['id']}/review", json={}, headers=admin_headers).json()
+    pay(client, order)
+    assert stage_of(client, admin_headers, person) == "customer"
+    order_for(client, person)
+    assert stage_of(client, admin_headers, person) == "review"
+
+
+# 5 and 6
+def test_5_override_wins_and_clears_and_6_rejects_unknown(client, admin_headers):
+    person = register(client)
+    url = f"{CRM}/customers/{person['id']}"
+    assert client.patch(url, json={"stage_override": "lost"}, headers=admin_headers).json()["stage"] == "lost"
+    assert stage_of(client, admin_headers, person) == "lost"
+    cleared = client.patch(url, json={"stage_override": None}, headers=admin_headers).json()
+    assert cleared["stage"] == "lead" and cleared["stage_override"] is None
+    assert client.patch(url, json={"stage_override": "vip"}, headers=admin_headers).status_code == 422
+    assert client.patch(url, json={"unknown": 1}, headers=admin_headers).status_code == 422
+
+
+# 7, 8
+def test_7_notes_on_customer_and_order_8_other_orders_rejected(client, admin_headers):
+    person, other = register(client), register(client)
+    order = order_for(client, person)
+    url = f"{CRM}/customers/{person['id']}/notes"
+    assert client.post(url, json={"body": "התקשרתי"}, headers=admin_headers).status_code == 201
+    on_order = client.post(url, json={"body": "ביקש עומק 55", "order_id": order["id"]}, headers=admin_headers)
+    assert on_order.status_code == 201 and on_order.json()["order_id"] == order["id"]
+    card = client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers).json()
+    assert [n["body"] for n in card["notes"]] == ["ביקש עומק 55", "התקשרתי"] and card["notes"][0]["author"]
+    mismatch = client.post(f"{CRM}/customers/{other['id']}/notes", json={"body": "x", "order_id": order["id"]},
+                           headers=admin_headers)
+    assert mismatch.status_code == 422
+    assert client.post(f"{CRM}/customers/999999/notes", json={"body": "x"}, headers=admin_headers).status_code == 404
+    assert client.get(f"{CRM}/customers/{other['id']}", headers=admin_headers).json()["notes"] == []
+
+
+# 9, 10, 11
+@pytest.mark.parametrize("body", ["", "   \n", "x" * 2001])
+def test_9_10_bad_notes_rejected(client, admin_headers, body):
+    person = register(client)
+    r = client.post(f"{CRM}/customers/{person['id']}/notes", json={"body": body}, headers=admin_headers)
+    assert r.status_code == 422
+
+
+def test_11_note_text_comes_back_unchanged(client, admin_headers):
+    person = register(client)
+    text = "שלום 👋 <script>alert(1)</script>"
+    client.post(f"{CRM}/customers/{person['id']}/notes", json={"body": text}, headers=admin_headers)
+    card = client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers)
+    assert card.headers["content-type"].startswith("application/json") and card.json()["notes"][0]["body"] == text
+
+
+# 12
+def test_12_deleting_a_note_is_recorded(client, admin_headers):
+    person = register(client)
+    note = client.post(f"{CRM}/customers/{person['id']}/notes", json={"body": "למחיקה"}, headers=admin_headers).json()
+    assert client.delete(f"{CRM}/notes/{note['id']}", headers=admin_headers).status_code == 204
+    assert client.delete(f"{CRM}/notes/{note['id']}", headers=admin_headers).status_code == 404
+    assert client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers).json()["notes"] == []
+    with SessionLocal() as db:
+        actions = [e.action for e in db.scalars(select(AuditEvent).where(AuditEvent.resource == f"customer:{person['id']}"))]
+    assert "crm.note.create" in actions and "crm.note.delete" in actions
+
+
+# 13
+def test_13_the_customer_never_sees_crm_data(client, admin_headers):
+    person = register(client)
+    order_for(client, person)
+    client.patch(f"{CRM}/customers/{person['id']}", json={"tags": ["סודי-vip"], "source": "מקור-סודי",
+                                                          "stage_override": "dormant"}, headers=admin_headers)
+    client.post(f"{CRM}/customers/{person['id']}/notes", json={"body": "הערה-פנימית"}, headers=admin_headers)
+    client.post(f"{CRM}/customers/{person['id']}/tasks", json={"title": "משימה-פנימית", "due_on": "2030-01-01"},
+                headers=admin_headers)
+    seen = "".join(client.get(f"{API}{path}", headers=person["headers"]).text for path in ("/auth/me", "/orders"))
+    for secret in ("סודי-vip", "מקור-סודי", "הערה-פנימית", "משימה-פנימית", "dormant", "stage"):
+        assert secret not in seen
+
+
+# 14, 15
+def test_14_search_by_name_email_and_phone(client, admin_headers):
+    person = register(client, name="דנה כהן-בדיקה", phone="052-9876543")
+    assert find(client, admin_headers, q="כהן-בדיקה")["items"][0]["id"] == person["id"]
+    assert find(client, admin_headers, q=person["email"].upper())["total"] == 1
+    assert find(client, admin_headers, q="9876543")["items"][0]["id"] == person["id"]
+    assert find(client, admin_headers, q="no-such-customer-zzz")["total"] == 0
+
+
+@pytest.mark.parametrize("q", ["%", "_", "'", "\\", "a%b", "'; DROP TABLE users; --"])
+def test_15_special_characters_are_plain_text(client, admin_headers, q):
+    register(client)
+    result = find(client, admin_headers, q=q)
+    assert result["total"] == 0 or all(q.lower() in (i["name"] + i["email"] + i["phone"]).lower() for i in result["items"])
+    assert client.get(f"{CRM}/customers", headers=admin_headers).status_code == 200
+
+
+# 16
+@pytest.mark.parametrize("params", [{"limit": 101}, {"limit": 0}, {"limit": -1}, {"limit": "abc"}, {"offset": -1}])
+def test_16_bad_paging_is_rejected(client, admin_headers, params):
+    assert client.get(f"{CRM}/customers", params=params, headers=admin_headers).status_code == 422
+
+
+def test_16_paging_returns_the_total(client, admin_headers):
+    for _ in range(3):
+        register(client)
+    page = find(client, admin_headers, limit=2)
+    assert len(page["items"]) == 2 and page["total"] >= 3
+
+
+# 17, 18
+def test_17_stage_and_tag_filters(client, admin_headers):
+    tagged = register(client)
+    plain = register(client)
+    client.patch(f"{CRM}/customers/{tagged['id']}", json={"tags": ["vip-17"], "stage_override": "lost"}, headers=admin_headers)
+    both = {i["id"] for i in find(client, admin_headers, stage="lost", tag="vip-17")["items"]}
+    assert both == {tagged["id"]}
+    assert plain["id"] not in {i["id"] for i in find(client, admin_headers, tag="vip-17")["items"]}
+    assert client.get(f"{CRM}/customers", params={"stage": "vip"}, headers=admin_headers).status_code == 422
+
+
+def test_18_tags_are_cleaned_and_limited(client, admin_headers):
+    person = register(client)
+    url = f"{CRM}/customers/{person['id']}"
+    cleaned = client.patch(url, json={"tags": ["  vip ", "vip", "", "שני   מילים"]}, headers=admin_headers).json()
+    assert cleaned["tags"] == ["vip", "שני מילים"]
+    assert client.patch(url, json={"tags": [str(i) for i in range(11)]}, headers=admin_headers).status_code == 422
+    assert client.patch(url, json={"tags": ["x" * 31]}, headers=admin_headers).status_code == 422
+
+
+# 19, 20, 21
+def test_19_20_21_follow_up_tasks(client, admin_headers):
+    person = register(client)
+    day = crm.today()
+    url = f"{CRM}/customers/{person['id']}/tasks"
+    past = client.post(url, json={"title": "באיחור", "due_on": str(day - timedelta(days=3))}, headers=admin_headers).json()
+    now_task = client.post(url, json={"title": "להיום", "due_on": str(day)}, headers=admin_headers).json()
+    client.post(url, json={"title": "בעתיד", "due_on": str(day + timedelta(days=9))}, headers=admin_headers)
+    mine = lambda due: {t["id"] for t in client.get(f"{CRM}/tasks", params={"due": due}, headers=admin_headers).json()}
+    assert past["id"] in mine("overdue") and now_task["id"] not in mine("overdue")
+    assert now_task["id"] in mine("today") and past["id"] not in mine("today")
+    assert find(client, admin_headers, q=person["email"], due="overdue")["total"] == 1
+
+    for _ in range(2):  # twice is harmless
+        done = client.patch(f"{CRM}/tasks/{past['id']}", json={"done": True}, headers=admin_headers)
+        assert done.status_code == 200 and done.json()["done"] is True
+    assert past["id"] not in mine("overdue")
+    assert client.patch(f"{CRM}/tasks/{past['id']}", json={"done": False}, headers=admin_headers).json()["done"] is False
+    assert client.post(f"{CRM}/customers/999999/tasks", json={"title": "x", "due_on": "2030-01-01"},
+                       headers=admin_headers).status_code == 404
+    assert client.post(url, json={"title": "  ", "due_on": "2030-01-01"}, headers=admin_headers).status_code == 422
+    assert client.post(url, json={"title": "x", "due_on": "not-a-date"}, headers=admin_headers).status_code == 422
+    assert client.patch(f"{CRM}/tasks/999999", json={"done": True}, headers=admin_headers).status_code == 404
+
+
+# 22
+def test_22_card_shows_only_this_customers_history_in_time_order(client, admin_headers):
+    person, other = register(client), register(client)
+    order = order_for(client, person)
+    order_for(client, other)
+    approved = client.post(f"{API}/admin/orders/{order['id']}/review", json={}, headers=admin_headers).json()
+    pay(client, approved)
+    card = client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers).json()
+    kinds = [e["kind"] for e in card["timeline"]]
+    assert {"order_submitted", "review_approved", "payment_paid"} <= set(kinds)
+    assert all(e["order_id"] == order["id"] for e in card["timeline"])
+    assert [o["id"] for o in card["orders_list"]] == [order["id"]]
+    assert [e["at"] for e in card["timeline"]] == sorted((e["at"] for e in card["timeline"]), reverse=True)
+
+
+# 23
+def test_23_two_admin_sessions_both_save_notes(client, admin_headers):
+    person = register(client)
+    second = auth(client.post(f"{API}/auth/login", json={"email": "admin@example.com",
+                                                         "password": "admin-pass-123"}).json()["token"])
+    url = f"{CRM}/customers/{person['id']}/notes"
+    for headers, text in ((admin_headers, "א"), (second, "ב"), (admin_headers, "ג")):
+        assert client.post(url, json={"body": text}, headers=headers).status_code == 201
+    assert len(client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers).json()["notes"]) == 3
+
+
+# 24, 25
+def test_24_25_export_is_safe_for_spreadsheets(client, admin_headers, customer):
+    person = register(client, name="=HYPERLINK(\"http://x\")", phone="+972501234567")
+    client.post(f"{CRM}/customers/{person['id']}/notes", json={"body": "הערה-לא-ביצוא"}, headers=admin_headers)
+    assert client.get(f"{CRM}/export.csv", headers=customer).status_code == 403
+    r = client.get(f"{CRM}/export.csv", params={"q": person["email"]}, headers=admin_headers)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"]
+    text = r.content.decode("utf-8")
+    assert text.startswith("\ufeff")
+    assert "'=HYPERLINK" in text and ",=HYPERLINK" not in text
+    assert "'+972501234567" in text
+    assert "הערה-לא-ביצוא" not in text and "password" not in text.lower()
+    with SessionLocal() as db:
+        assert db.scalars(select(AuditEvent).where(AuditEvent.action == "crm.export")).first() is not None
+
+
+# 27, 28
+def test_27_migration_0003_upgrades_downgrades_and_matches_the_models(tmp_path, monkeypatch):
+    fresh = create_engine(f"sqlite:///{tmp_path / 'crm.db'}")
+    monkeypatch.setattr(migrate, "engine", fresh)
+    try:
+        migrate.manage("upgrade")
+        with fresh.connect() as connection:
+            assert compare_metadata(MigrationContext.configure(connection, opts={"compare_type": True}), Base.metadata) == []
+        with fresh.begin() as connection:
+            command.downgrade(migrate.config(connection), "0002")
+        with fresh.connect() as connection:
+            assert not set(migrate.LATER_TABLES) & set(connection.dialect.get_table_names(connection))
+        migrate.manage("upgrade")
+        migrate.manage("check")
+    finally:
+        fresh.dispose()
+
+
+def test_28_row_level_security_covers_the_crm_tables():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "0003_crm.py"
+    spec = importlib.util.spec_from_file_location("crm_rev", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert set(module.TABLES) == migrate.LATER_TABLES
+
+
+# 29
+def test_29_list_uses_a_fixed_number_of_queries(client, admin_headers):
+    counted = []
+    listener = lambda *args: counted.append(1)
+
+    def measure():
+        counted.clear()
+        event.listen(engine, "before_cursor_execute", listener)
+        try:
+            assert client.get(f"{CRM}/customers", params={"limit": 100}, headers=admin_headers).status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", listener)
+        return len(counted)
+
+    before = measure()
+    with SessionLocal() as db:
+        db.add_all(User(email=f"bulk-{uuid.uuid4().hex}@example.com", name=f"n{i}", phone="", password_hash="x")
+                   for i in range(40))
+        db.commit()
+    assert measure() == before
+
+
+# 30
+def test_30_existing_customer_list_still_works(client, admin_headers):
+    person = register(client)
+    emails = [c["email"] for c in client.get(f"{API}/admin/customers", headers=admin_headers).json()]
+    assert person["email"] in emails
+
+
+# 35
+def test_35_customer_without_a_name_or_phone(client, admin_headers):
+    with SessionLocal() as db:
+        user = User(email=f"empty-{uuid.uuid4().hex}@example.com", name="", phone="", password_hash="x")
+        db.add(user)
+        db.commit()
+        user_id = user.id
+    card = client.get(f"{CRM}/customers/{user_id}", headers=admin_headers)
+    assert card.status_code == 200 and card.json()["name"] == "" and card.json()["stage"] == "lead"

@@ -7,9 +7,21 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect
+from sqlalchemy import MetaData, inspect
 
 from .db import Base, engine
+
+
+# Tables added after baseline 0001. A legacy database is compared with the baseline only.
+LATER_TABLES = {"customer_profiles", "crm_notes", "crm_tasks"}
+
+
+def baseline_metadata() -> MetaData:
+    baseline = MetaData()
+    for table in Base.metadata.sorted_tables:
+        if table.name not in LATER_TABLES:
+            table.to_metadata(baseline)
+    return baseline
 
 
 def config(connection):
@@ -29,7 +41,7 @@ def manage(action):
         if action == "adopt":
             if not legacy:
                 raise RuntimeError("Adoption requires an unversioned database matching baseline 0001.")
-            differences = compare_metadata(context, Base.metadata)
+            differences = compare_metadata(context, baseline_metadata())
             if differences:
                 raise RuntimeError(f"Legacy schema differs from baseline: {differences!r}")
             command.stamp(cfg, "0001")

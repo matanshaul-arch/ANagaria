@@ -23,6 +23,16 @@ export const guest = {
   drop: (id) => localStorage.removeItem(`guest:${id}`),
 };
 
+// A file the server sends (for example the customers CSV), fetched with the same sign-in.
+export async function download(path) {
+  const res = await fetch(BASE + path, { headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {} });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.detail || data);
+  }
+  return res.blob();
+}
+
 export async function api(path, { method = "GET", body, configId } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
