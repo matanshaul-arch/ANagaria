@@ -3,10 +3,14 @@
 import { he } from "./strings.he.js";
 import { api, download } from "./api.js";
 import { LABELS, esc, toast } from "./ui.js";
-import { EVENT_KINDS, STAGES, parseTags, tagsText, taskClass } from "./crm-model.mjs";
+import { EVENT_KINDS, STAGES, parseTags, stageNote, tagsText, taskClass } from "./crm-model.mjs";
 
 const PAGE = 25;
 const stageName = (stage) => he(`crm_stage_${stage}`);
+const stageCell = (c) => {
+  const note = stageNote(c);
+  return esc(stageName(c.stage)) + (note ? `<br><span class="small ${note.attention ? "crm-overdue" : ""}">${he("crm_by_orders")} ${esc(stageName(note.derived))}${note.attention ? ` · ${he("crm_live_order")}` : ""}</span>` : "");
+};
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
 const stageOptions = (selected, first) => `<option value="">${first}</option>` +
   STAGES.map((s) => `<option value="${s}" ${s === selected ? "selected" : ""}>${esc(stageName(s))}</option>`).join("");
@@ -19,12 +23,12 @@ export async function crmView(view) {
     for (const key of ["q", "stage", "tag", "due"]) if (state[key]) query.set(key, state[key]);
     const [page, today, late] = await Promise.all([
       api(`/admin/crm/customers?${query}`), api("/admin/crm/tasks?due=today"), api("/admin/crm/tasks?due=overdue")]);
-    const follow = [...late, ...today];
+    const follow = [...late.items, ...today.items], more = late.total + today.total - follow.length;
     view.innerHTML = `<h2>${he("crm_title")}</h2>
       <section aria-labelledby="crm-follow"><h3 id="crm-follow">${he("crm_follow_up")}</h3>
         ${follow.length ? `<ul class="crm-tasks">${follow.map((t) => `<li class="${taskClass(t)}">
           <button class="btn sm" data-open="${t.customer_id}">${esc(t.customer || he("crm_no_name"))}</button> ${esc(t.title)}
-          <span class="small">${day(t.due_on)}</span></li>`).join("")}</ul>` : `<p class="muted">${he("crm_follow_up_none")}</p>`}
+          <span class="small">${day(t.due_on)}</span></li>`).join("")}</ul>${more > 0 ? `<p class="small">${he("crm_more_tasks")} ${more}</p>` : ""}` : `<p class="muted">${he("crm_follow_up_none")}</p>`}
       </section>
       <form class="board-filter" id="crm-filter">
         <label>${he("crm_search")}<input name="q" value="${esc(state.q)}" maxlength="100"></label>
@@ -41,7 +45,7 @@ export async function crmView(view) {
         <th scope="col">${he("crm_phone")}</th><th scope="col">${he("crm_stage")}</th><th scope="col">${he("crm_tags")}</th>
         <th scope="col">${he("crm_open_tasks")}</th><th scope="col">${he("crm_orders")}</th></tr>
         ${page.items.map((c) => `<tr><td><button class="btn sm" data-open="${c.id}">${esc(c.name || he("crm_no_name"))}</button></td>
-          <td dir="ltr">${esc(c.email)}</td><td dir="ltr">${esc(c.phone)}</td><td>${esc(stageName(c.stage))}</td>
+          <td dir="ltr">${esc(c.email)}</td><td dir="ltr">${esc(c.phone)}</td><td>${stageCell(c)}</td>
           <td>${esc(tagsText(c.tags))}</td>
           <td class="${c.overdue_tasks ? "crm-overdue" : ""}">${c.open_tasks}${c.next_due ? ` · ${day(c.next_due)}` : ""}</td>
           <td>${c.orders}</td></tr>`).join("")}</table>
@@ -67,7 +71,7 @@ export async function crmView(view) {
   async function exportCsv() {
     try {
       const query = new URLSearchParams();
-      for (const key of ["q", "stage", "tag"]) if (state[key]) query.set(key, state[key]);
+      for (const key of ["q", "stage", "tag", "due"]) if (state[key]) query.set(key, state[key]);
       const url = URL.createObjectURL(await download(`/admin/crm/export.csv?${query}`));
       const link = Object.assign(document.createElement("a"), { href: url, download: "customers.csv" });
       document.body.append(link);
@@ -82,7 +86,7 @@ export async function crmView(view) {
     const c = await api(`/admin/crm/customers/${id}`);
     view.innerHTML = `<p><button class="btn" data-back>${he("crm_back")}</button></p>
       <h2>${esc(c.name || he("crm_no_name"))}</h2>
-      <p class="small"><span dir="ltr">${esc(c.email)}</span> · <span dir="ltr">${esc(c.phone)}</span> · ${esc(stageName(c.stage))}</p>
+      <p class="small"><span dir="ltr">${esc(c.email)}</span> · <span dir="ltr">${esc(c.phone)}</span> · ${stageCell(c)}</p>
       <div role="status" class="sr-only" id="crm-live"></div>
 
       <section aria-labelledby="crm-profile"><h3 id="crm-profile">${he("crm_profile")}</h3>

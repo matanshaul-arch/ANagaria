@@ -4,12 +4,12 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import crm
-from ..db import (CrmNote, CrmTask, CustomerAcceptance, CustomerProfile, Order, Payment, ProfessionalReview, User,
-                  audit, get_db, now)
+from ..db import (CrmNote, CrmTask, CustomerAcceptance, CustomerProfile, Order, Payment, PaymentEvent,
+                  ProfessionalReview, User, audit, get_db, now)
 from ..security import error, require_admin
 
 router = APIRouter(prefix="/admin/crm")
@@ -58,8 +58,14 @@ def customer_card(customer_id: int, admin: User = Depends(require_admin), db: Se
                            "kind": "review_approved" if r.outcome == "approved" else "review_revised"})
         for a in db.scalars(select(CustomerAcceptance).where(CustomerAcceptance.order_id.in_(ids))):
             events.append({"at": a.created_at.isoformat(), "kind": "customer_accepted", "order_id": a.order_id})
-        for p in db.scalars(select(Payment).where(Payment.order_id.in_(ids), Payment.status.in_(("paid", "failed")))):
-            events.append({"at": p.created_at.isoformat(), "kind": f"payment_{p.status}", "order_id": p.order_id})
+        payments = list(db.scalars(select(Payment).where(Payment.order_id.in_(ids), Payment.status.in_(("paid", "failed")))))
+        # The link was created earlier than it was paid; the provider's event holds the real time.
+        happened = {(e.provider_ref, e.result): e.created_at for e in db.scalars(
+            select(PaymentEvent).where(PaymentEvent.provider_ref.in_([p.provider_ref for p in payments]),
+                                       PaymentEvent.result.in_(("paid", "failed"))))}
+        for p in payments:
+            at = happened.get((p.provider_ref, p.status), p.created_at)
+            events.append({"at": at.isoformat(), "kind": f"payment_{p.status}", "order_id": p.order_id})
     notes = db.execute(select(CrmNote, User.name).join(User, User.id == CrmNote.author_id)
                        .where(CrmNote.customer_id == user.id).order_by(CrmNote.id.desc())).all()
     tasks = db.scalars(select(CrmTask).where(CrmTask.customer_id == user.id)
@@ -208,17 +214,18 @@ def open_tasks(due: Literal["today", "overdue"] | None = None, limit: int = Quer
         stmt = stmt.where(CrmTask.due_on == day)
     elif due == "overdue":
         stmt = stmt.where(CrmTask.due_on < day)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.execute(stmt.order_by(CrmTask.due_on, CrmTask.id).limit(limit)).all()
-    return [{**_task_view(t), "customer": name} for t, name in rows]
+    return {"total": total, "items": [{**_task_view(t), "customer": name} for t, name in rows]}
 
 
 # ---------- export ----------
 
 @router.get("/export.csv")
 def export(q: str | None = Query(None, max_length=100), stage: Stage | None = None,
-           tag: str | None = Query(None, max_length=crm.MAX_TAG_LENGTH),
+           tag: str | None = Query(None, max_length=crm.MAX_TAG_LENGTH), due: Literal["today", "overdue"] | None = None,
            admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    rows = crm.filtered(crm.customer_rows(db, q), stage, tag, None)
+    rows = crm.filtered(crm.customer_rows(db, q), stage, tag, due)
     audit(db, admin.id, "crm.export", "customers", rows=len(rows))
     db.commit()
     return Response(crm.export_csv(rows), media_type="text/csv; charset=utf-8",

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strings } from "../js/strings.he.js";
-import { EVENT_KINDS, STAGES, parseTags, tagsText, taskClass } from "../js/crm-model.mjs";
+import { EVENT_KINDS, STAGES, parseTags, stageNote, tagsText, taskClass } from "../js/crm-model.mjs";
 
 test("every CRM stage and timeline event has a Hebrew name", () => {
   for (const stage of STAGES) assert.ok(strings[`crm_stage_${stage}`], stage);
@@ -18,4 +18,10 @@ test("task rows are marked done or overdue", () => {
   assert.equal(taskClass({ done: true, overdue: false }), "crm-done");
   assert.equal(taskClass({ done: false, overdue: true }), "crm-overdue");
   assert.equal(taskClass({ done: false, overdue: false }), "");
+});
+
+test("a manual stage shows what the orders say, and flags a live order under lost", () => {
+  assert.equal(stageNote({ stage_override: null, derived_stage: "review" }), null);
+  assert.deepEqual(stageNote({ stage_override: "lost", derived_stage: "review" }), { derived: "review", attention: true });
+  assert.deepEqual(stageNote({ stage_override: "lost", derived_stage: "customer" }), { derived: "customer", attention: false });
 });

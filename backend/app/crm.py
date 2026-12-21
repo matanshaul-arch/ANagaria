@@ -1,6 +1,8 @@
 """CRM logic for the carpenter: customer stage, search and CSV safety. Nothing here is shown to customers."""
 import csv
 import io
+import logging
+import re
 from datetime import date, datetime
 
 from sqlalchemy import case, func, select
@@ -14,6 +16,8 @@ STAGES = ("lead", "review", "waiting_customer", "waiting_payment", "customer", "
 ORDER_STAGE = {workflow.SUBMITTED: "review", workflow.REVISION: "waiting_customer",
                workflow.PAYMENT_PENDING: "waiting_payment", workflow.PAID: "customer"}
 MAX_TAGS, MAX_TAG_LENGTH = 10, 30
+log = logging.getLogger(__name__)
+PHONE = re.compile(r"^\+?\d[\d ()-]*$")
 
 
 def today() -> date:
@@ -21,6 +25,7 @@ def today() -> date:
         from zoneinfo import ZoneInfo
         return datetime.now(ZoneInfo("Asia/Jerusalem")).date()
     except Exception:  # no time zone database on this machine
+        log.warning("no Asia/Jerusalem time zone data (install tzdata); task dates use UTC")
         return now().date()
 
 
@@ -106,11 +111,13 @@ def filtered(rows: list[dict], stage: str | None, tag: str | None, due: str | No
 EXPORT_COLUMNS = ("id", "name", "email", "phone", "stage", "source", "tags", "orders", "created_at")
 
 
+# A phone number is digits and punctuation only, so it cannot hold a function call; it stays as typed.
 def export_csv(rows: list[dict]) -> bytes:
     """UTF-8 with a byte order mark so Excel reads Hebrew. No notes and no password data."""
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(EXPORT_COLUMNS)
     for r in rows:
-        writer.writerow([csv_cell("; ".join(r["tags"]) if c == "tags" else r[c]) for c in EXPORT_COLUMNS])
+        writer.writerow([r[c] if c == "phone" and PHONE.match(r[c]) else csv_cell("; ".join(r["tags"]) if c == "tags" else r[c])
+                         for c in EXPORT_COLUMNS])
     return ("\ufeff" + out.getvalue()).encode("utf-8")

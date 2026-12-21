@@ -219,7 +219,7 @@ def test_19_20_21_follow_up_tasks(client, admin_headers):
     past = client.post(url, json={"title": "באיחור", "due_on": str(day - timedelta(days=3))}, headers=admin_headers).json()
     now_task = client.post(url, json={"title": "להיום", "due_on": str(day)}, headers=admin_headers).json()
     client.post(url, json={"title": "בעתיד", "due_on": str(day + timedelta(days=9))}, headers=admin_headers)
-    mine = lambda due: {t["id"] for t in client.get(f"{CRM}/tasks", params={"due": due}, headers=admin_headers).json()}
+    mine = lambda due: {t["id"] for t in client.get(f"{CRM}/tasks", params={"due": due}, headers=admin_headers).json()["items"]}
     assert past["id"] in mine("overdue") and now_task["id"] not in mine("overdue")
     assert now_task["id"] in mine("today") and past["id"] not in mine("today")
     assert find(client, admin_headers, q=person["email"], due="overdue")["total"] == 1
@@ -273,7 +273,7 @@ def test_24_25_export_is_safe_for_spreadsheets(client, admin_headers, customer):
     text = r.content.decode("utf-8")
     assert text.startswith("\ufeff")
     assert "'=HYPERLINK" in text and ",=HYPERLINK" not in text
-    assert "'+972501234567" in text
+    assert ",+972501234567," in text and "'+972501234567" not in text  # a phone number stays readable
     assert "הערה-לא-ביצוא" not in text and "password" not in text.lower()
     with SessionLocal() as db:
         assert db.scalars(select(AuditEvent).where(AuditEvent.action == "crm.export")).first() is not None
@@ -345,3 +345,36 @@ def test_35_customer_without_a_name_or_phone(client, admin_headers):
         user_id = user.id
     card = client.get(f"{CRM}/customers/{user_id}", headers=admin_headers)
     assert card.status_code == 200 and card.json()["name"] == "" and card.json()["stage"] == "lead"
+
+
+# review findings
+def test_export_respects_the_due_filter(client, admin_headers):
+    late, quiet = register(client), register(client)
+    client.post(f"{CRM}/customers/{late['id']}/tasks", json={"title": "x", "due_on": "2000-01-01"}, headers=admin_headers)
+    text = client.get(f"{CRM}/export.csv", params={"due": "overdue"}, headers=admin_headers).content.decode()
+    assert late["email"] in text and quiet["email"] not in text
+
+
+def test_tasks_list_reports_its_total(client, admin_headers):
+    person = register(client)
+    for i in range(3):
+        client.post(f"{CRM}/customers/{person['id']}/tasks", json={"title": f"t{i}", "due_on": "2000-01-01"}, headers=admin_headers)
+    page = client.get(f"{CRM}/tasks", params={"due": "overdue", "limit": 1}, headers=admin_headers).json()
+    assert len(page["items"]) == 1 and page["total"] >= 3
+
+
+def test_payment_time_is_when_it_was_paid(client, admin_headers):
+    from datetime import datetime, timezone
+    from app.db import Payment, PaymentEvent
+    person = register(client)
+    order = order_for(client, person)
+    approved = client.post(f"{API}/admin/orders/{order['id']}/review", json={}, headers=admin_headers).json()
+    pay(client, approved)
+    paid_at = datetime(2031, 5, 5, 12, 0, tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        ref = db.scalars(select(Payment).where(Payment.order_id == order["id"])).first().provider_ref
+        db.scalars(select(PaymentEvent).where(PaymentEvent.provider_ref == ref, PaymentEvent.result == "paid")).first().created_at = paid_at
+        db.commit()
+    paid = next(e for e in client.get(f"{CRM}/customers/{person['id']}", headers=admin_headers).json()["timeline"]
+                if e["kind"] == "payment_paid")
+    assert paid["at"].startswith("2031-05-05")

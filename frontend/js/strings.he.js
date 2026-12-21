@@ -601,6 +601,9 @@ export const strings = {
   "crm_stage_customer": "לקוח",
   "crm_stage_lost": "אבד",
   "crm_stage_dormant": "רדום",
-  "crm_no_name": "ללא שם"
+  "crm_no_name": "ללא שם",
+  "crm_more_tasks": "משימות נוספות שלא מוצגות:",
+  "crm_by_orders": "לפי ההזמנות:",
+  "crm_live_order": "יש הזמנה פעילה"
 };
 export function he(key) { return strings[key] ?? key; }
