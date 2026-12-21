@@ -231,6 +231,15 @@ class CrmTask(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+# A lead typed in by hand may have no email. The account still needs a unique one, which can never receive mail.
+PLACEHOLDER_DOMAIN = "@lead.invalid"
+UNUSABLE_PASSWORD = "!"  # not a valid scrypt string, so no password ever matches it
+
+
+def visible_email(email: str) -> str:
+    return "" if email.endswith(PLACEHOLDER_DOMAIN) else email
+
+
 def audit(db, actor_id: int | None, action: str, resource: str, **meta) -> None:
     db.add(AuditEvent(actor_id=actor_id, action=action, resource=resource, meta=meta))
 

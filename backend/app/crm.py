@@ -9,7 +9,8 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from . import workflow
-from .db import CrmInteraction, CustomerProfile, CrmTask, Order, Payment, User, now
+from .db import (PLACEHOLDER_DOMAIN, UNUSABLE_PASSWORD, CrmInteraction, CustomerProfile, CrmTask, Order, Payment, User,  # noqa: F401
+                 now, visible_email)
 
 # Stage codes. The Hebrew names live in the frontend (strings.he.js).
 STAGES = ("lead", "review", "waiting_customer", "waiting_payment", "customer", "lost", "dormant")
@@ -27,15 +28,6 @@ def local_zone():
     except Exception:  # no time zone database on this machine
         log.warning("no Asia/Jerusalem time zone data (install tzdata); dates use UTC")
         return timezone.utc
-
-
-# A lead typed in by hand may have no email. The account still needs a unique one, which can never receive mail.
-PLACEHOLDER_DOMAIN = "@lead.invalid"
-UNUSABLE_PASSWORD = "!"  # not a valid scrypt string, so no password ever matches it
-
-
-def visible_email(email: str) -> str:
-    return "" if email.endswith(PLACEHOLDER_DOMAIN) else email
 
 
 def digits(phone: str) -> str:

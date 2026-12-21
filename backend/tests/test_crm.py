@@ -549,7 +549,9 @@ def test_50_registering_takes_over_the_lead_and_keeps_the_history(client, admin_
                                                  "password": "new-secret-pass"})
     assert r.status_code == 200 and r.json()["user"]["id"] == made["id"]
     card = client.get(f"{CRM}/customers/{made['id']}", headers=admin_headers).json()
-    assert card["name"] == "שרה הרשומה" and card["phone"] == "0527004001" and len(card["notes"]) == 1
+    assert card["name"] == "שרה הליד" and card["phone"] == "052-7004000" and len(card["notes"]) == 1  # the carpenter's data stays
+    with SessionLocal() as db:
+        assert db.scalars(select(AuditEvent).where(AuditEvent.action == "auth.lead.claimed")).first() is not None
     assert client.post(f"{API}/auth/login", json={"email": "comes.back@example.com", "password": "new-secret-pass"}).status_code == 200
     again = client.post(f"{API}/auth/register", json={"name": "מתחזה", "email": "comes.back@example.com", "phone": "0527004002",
                                                      "password": "other-secret-pass"})
@@ -611,3 +613,21 @@ def test_56_deleting_a_contact_is_audited_and_keeps_its_task(client, admin_heade
     assert card["interactions"] == [] and len(card["tasks"]) == 1
     with SessionLocal() as db:
         assert db.scalars(select(AuditEvent).where(AuditEvent.action == "crm.interaction.delete")).first() is not None
+
+
+def test_the_admin_order_view_hides_the_placeholder_email(client, admin_headers):
+    from app.db import Order
+    made = lead(client, admin_headers, phone="052-7006000").json()
+    conf = new_design(client, admin_headers)  # an order owned by the lead, as if the carpenter took it by phone
+    order = submit(client, conf, admin_headers).json()
+    with SessionLocal() as db:
+        db.get(Order, order["id"]).customer_id = made["id"]
+        db.commit()
+    shown = client.get(f"{API}/admin/orders/{order['id']}", headers=admin_headers)
+    assert shown.status_code == 200 and "lead.invalid" not in shown.text
+
+
+def test_a_contact_time_without_a_zone_is_kept_as_israeli_time(client, admin_headers):
+    person = register(client)
+    made = log(client, admin_headers, person["id"], occurred_at="2026-01-05T10:00:00").json()
+    assert made["occurred_at"].startswith("2026-01-05T08:00:00")  # winter: Jerusalem is UTC+2

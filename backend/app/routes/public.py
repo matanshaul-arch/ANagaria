@@ -1,12 +1,12 @@
 """Auth, catalog and option endpoints."""
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import crm, services, settings
-from ..db import CatalogModel, Material, User, get_db
+from ..db import CatalogModel, Material, User, audit, get_db
 from ..rules import active_rules
 from ..security import (RateLimiter, client_ip, error, hash_password, make_token, require_user,
                         verify_password)
@@ -43,8 +43,15 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     user = db.scalars(select(User).where(User.email == email, User.role == "customer",
                                          User.password_hash == crm.UNUSABLE_PASSWORD).with_for_update()).first()
     if user is not None:
-        user.name, user.password_hash = body.name.strip(), hash_password(body.password)
-        user.phone = body.phone.strip() or user.phone
+        # One conditional UPDATE, so of two simultaneous registrations only one can win. The carpenter's name and phone
+        # stay: anyone can type an email here, and the card must not be rewritten by whoever got there first.
+        won = db.execute(update(User).where(User.id == user.id, User.password_hash == crm.UNUSABLE_PASSWORD)
+                         .values(password_hash=hash_password(body.password)))
+        if won.rowcount != 1:
+            db.rollback()
+            raise error(409, "email_taken", "כבר קיים חשבון עם האימייל הזה. נסו להתחבר.")
+        db.refresh(user)
+        audit(db, user.id, "auth.lead.claimed", f"customer:{user.id}")
     else:
         user = User(name=body.name.strip(), email=email, phone=body.phone.strip(), password_hash=hash_password(body.password))
         db.add(user)

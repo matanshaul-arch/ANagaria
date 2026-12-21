@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import settings
-from .db import (Configuration, CustomerAcceptance, Order, Payment, PaymentEvent, ProfessionalReview, Quote, User,
+from .db import (Configuration, visible_email, CustomerAcceptance, Order, Payment, PaymentEvent, ProfessionalReview, Quote, User,
                  audit, now)
 from .security import error
 from .services import quote_view, store_quote, version_data
@@ -209,6 +209,6 @@ def order_view(db: Session, order: Order, admin: bool = False) -> dict:
     }
     if admin:
         customer = db.get(User, order.customer_id)
-        out["customer"] = {"id": customer.id, "name": customer.name, "email": customer.email,
+        out["customer"] = {"id": customer.id, "name": customer.name, "email": visible_email(customer.email),
                            "phone": customer.phone} if customer else None
     return out

@@ -1,11 +1,12 @@
 """CRM for the carpenter (admin only): customer cards, notes, follow-up tasks, search and export."""
 import secrets
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import crm
@@ -195,7 +196,11 @@ def create_lead(body: LeadIn, admin: User = Depends(require_admin), db: Session 
     user = User(name=body.name, phone=body.phone, role="customer", password_hash=crm.UNUSABLE_PASSWORD,
                 email=body.email or f"lead-{secrets.token_hex(8)}{crm.PLACEHOLDER_DOMAIN}")
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:  # the same email arrived twice at once
+        db.rollback()
+        raise error(409, "duplicate", "כבר קיים לקוח עם האימייל הזה") from exc
     db.add(CustomerProfile(user_id=user.id, source=body.source, tags=body.tags, stage_override=None))
     if body.note:
         db.add(CrmNote(customer_id=user.id, author_id=admin.id, body=body.note))
@@ -233,6 +238,7 @@ def log_interaction(customer_id: int, body: InteractionIn, admin: User = Depends
         when = when.replace(tzinfo=crm.local_zone())
     if when > now() + timedelta(minutes=5):
         raise error(422, "future_contact", "אי אפשר לתעד קשר שעוד לא קרה")
+    when = when.astimezone(timezone.utc)  # one clock for every stored time, so SQLite and Postgres sort the same way
     item = CrmInteraction(customer_id=user.id, order_id=body.order_id, author_id=admin.id, kind=body.kind,
                           direction=body.direction, summary=body.summary, occurred_at=when)
     db.add(item)
