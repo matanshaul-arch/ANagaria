@@ -51,6 +51,7 @@ export class Viewer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;  // redrawn only when something moves, see _moved
     const canvas3d = this.renderer.domElement;
     canvas3d.tabIndex = 0;
     canvas3d.setAttribute("role", "application");
@@ -62,6 +63,8 @@ export class Viewer {
     container.append(this.description);
     canvas3d.setAttribute("aria-describedby", this.description.id);
     canvas3d.addEventListener("keydown", (event) => this._onKey(event));
+    // A phone can drop the 3D context in the background; the reflections are then drawn again.
+    canvas3d.addEventListener("webglcontextrestored", () => { this.reflections = {}; this._applyMode(); });
     this.labels = new CSS2DRenderer();
     Object.assign(this.labels.domElement.style, { position: "absolute", inset: "0", zIndex: "1", pointerEvents: "none" });
     container.append(this.labels.domElement);
@@ -76,7 +79,7 @@ export class Viewer {
     this.controls.addEventListener("start", () => { this.finishAssembly(); this.cameraMove = null; });
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(2, 4, 5);
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(matchMedia("(max-width: 760px)").matches ? 1024 : 2048);
     sun.shadow.radius = 5;
     sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -4, near: 0.5, far: 16 });
@@ -178,7 +181,7 @@ export class Viewer {
     this._placeRoom(data);
     this._applyMode();
     const key = `${data.category}:${data.walls.length}`;
-    if (key !== this.structureKey) { this.structureKey = key; this.fit(); }
+    if (key !== this.structureKey) { this.structureKey = key; this.cameraBack = null; this.fit(); }
     this._animateDoors(false);  // place rebuilt doors at the current animation point
     this._explodeFrame(Infinity);
     this._updateLighting();
@@ -611,18 +614,36 @@ export class Viewer {
   // ---------- exploded view ----------
 
   // on: taken apart. amount: 0..1, how far. step: null for all parts, or an index in STEPS. highlight: a part kind.
-  // covered: pixels hidden by the controls at the top and bottom of the stage.
+  // covered: share of the stage (0..1) hidden by the controls at its top and bottom.
   setExplode({ on, amount = 1, step = null, highlight = null, reframe = false, covered = null }, instant = false) {
     this.finishAssembly();
-    if (on && !this.explode.on) this.cameraBack = { position: this.camera.position.clone(), target: this.controls.target.clone() };
+    if (on && !this.explode.on) {
+      // Opened again while the camera is still on its way back: keep the place it was going to.
+      const { position, target } = this.cameraMove?.home ? this.cameraMove : { position: this.camera.position, target: this.controls.target };
+      this.cameraBack = { position: position.clone(), target: target.clone() };
+    }
     const leaving = !on && this.explode.on;
     this.explode = { on, amount, step, highlight };
     if (covered) this.covered = covered;
     this._highlightParts();
     if (instant) this._explodeFrame(Infinity);
-    if (leaving && this.cameraBack) this._moveCamera(this.cameraBack.position, this.cameraBack.target);
+    if (leaving) {
+      const { position, target } = this.cameraBack || this._fitView();
+      this._moveCamera(position, target);
+      if (this.cameraMove) this.cameraMove.home = true;
+    }
     else if (on && reframe) this._frameParts();
     this._showHelpers();
+  }
+
+  // The view that fit() would choose for the whole wardrobe, without moving the camera.
+  _fitView() {
+    const position = this.camera.position.clone(), target = this.controls.target.clone();
+    this._assembled(() => this.fit());
+    const view = { position: this.camera.position.clone(), target: this.controls.target.clone() };
+    this.camera.position.copy(position);
+    this.controls.target.copy(target);
+    return view;
   }
 
   _explodeFrame(dt) {
@@ -652,6 +673,7 @@ export class Viewer {
       if (g.userData.away) g.position.copy(g.userData.home).addScaledVector(g.userData.away, shift);
     });
     for (const { object, home, offset, now } of this.parts) object.position.copy(home).addScaledVector(offset, ease(now));
+    this._moved();
   }
 
   // Dimension lines, selection boxes and clothes belong to the whole wardrobe only.
@@ -720,14 +742,14 @@ export class Viewer {
     probe.position.copy(center).add(direction);
     probe.lookAt(center);
     const inverse = probe.quaternion.clone().invert(), tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const { clientHeight: stage } = this.container, { top, bottom } = this.covered || { top: 0, bottom: 0 };
-    const free = Math.max(0.25, (stage - top - bottom) / stage) * 0.9;
+    const { top, bottom } = this.covered || { top: 0, bottom: 0 };
+    const free = Math.max(0.25, 1 - top - bottom) * 0.9;
     let distance = 0;
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
       const corner = new THREE.Vector3(x, y, z).sub(center).applyQuaternion(inverse);
       distance = Math.max(distance, corner.z + Math.max(Math.abs(corner.y) / free, Math.abs(corner.x) / this.camera.aspect / 0.92) / tan);
     }
-    center.y -= ((bottom - top) / stage) * distance * tan;  // centre the parts in the free area
+    center.y -= (bottom - top) * distance * tan;  // centre the parts in the free area
     this._moveCamera(center.clone().addScaledVector(direction, distance), center, instant);
   }
 
@@ -821,6 +843,7 @@ export class Viewer {
       part.object.visible = part.visible;
     }
     this._showContact();
+    this._moved();
     onFinish();
   }
 
@@ -992,10 +1015,15 @@ export class Viewer {
     this.sun.target.position.set(width / 2, 1, 0.3);
   }
 
+  // Something that casts a shadow has changed.
+  _moved() { this.renderer.shadowMap.needsUpdate = true; }
+
   _applyMode() {
-    const lines = this.mode === "lines";
+    this._moved();
+    const lines = this.mode === "lines", apart = this.explodeT > 0;
+    const lit = this.lighting && !lines && !apart;  // the lamps are off while the wardrobe is in parts
     this.scene.background = new THREE.Color(css(lines ? "--bg" : "--stage"));
-    if (this.lighting && !lines) this.scene.background.multiplyScalar(0.55);
+    if (lit) this.scene.background.multiplyScalar(0.55);
     this.grid.visible = lines;
     const { room, magic } = this.backdrops, inRoom = !lines && !["magic", "none"].includes(this.atmosphere);
     if (inRoom) room.setMood(this.atmosphere);
@@ -1004,7 +1032,7 @@ export class Viewer {
     const day = inRoom ? room.light : null;
     this.ambient.color.setHex(day ? day.sky : 0xffffff);
     this.ambient.groundColor.setHex(day ? day.ground : 0x8a7a66);
-    const evening = this.lighting && !lines ? 0.55 : 1; // dimmer room, so the cabinet lighting shows
+    const evening = lit ? 0.55 : 1; // dimmer room, so the cabinet lighting shows
     this.ambient.intensity = (day ? day.ambient : 1.6) * evening;
     this.sun.color.setHex(day ? day.sun : 0xffffff);
     this.sun.intensity = (day ? day.sunPower : 1.6) * evening;
@@ -1023,7 +1051,7 @@ export class Viewer {
     // Shared materials: restore visibility for the wood view.
     if (!lines) Object.values(this.materials).forEach((m) => { m.body.visible = m.dark.visible = true; });
     [this.metal, this.black, this.brass, this.mirror].forEach((m) => { m.visible = !lines; });
-    this._reflect(inRoom && this.atmosphere !== "day" || (this.lighting && !lines));
+    this._reflect(lit || (inRoom && !apart && this.atmosphere !== "day"));
     this._showContact();
   }
 
@@ -1147,6 +1175,7 @@ export class Viewer {
     if (instant || reducedMotion.matches) this.doorT = this.doorTarget;
     const open = ease(this.doorT) * (1 - (this.explodeT || 0));  // doors close as the wardrobe comes apart
     (this.doors || []).forEach((f) => f(open));
+    this._moved();
   }
 
   _resize() {
@@ -1169,6 +1198,7 @@ export class Viewer {
         info.angle += info.velocity * step;
         group.rotation.z = info.angle;
       }
+      if (this.assembly) this._moved();
       this._assemblyFrame(now);
       if (this.doorT !== this.doorTarget) {
         const step = dt / 0.7;

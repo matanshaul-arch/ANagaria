@@ -96,7 +96,8 @@ async function start() {
     },
     onSampleSelect: () => { $("#sample-status").textContent = (he("designer_js_0182")); }
   });
-  const mood = localStorage.getItem("atmosphere");
+  // "backdrop" is the older on/off setting: someone who turned the scenery off still gets none.
+  const mood = localStorage.getItem("atmosphere") ?? (localStorage.getItem("backdrop") === "off" ? "none" : null);
   if ([...$("#atmosphere").options].some((option) => option.value === mood)) {
     $("#atmosphere").value = mood;
     viewer.setAtmosphere(mood);
@@ -419,11 +420,14 @@ function showMore(open) {
   const panel = $("#more-panel"), button = $("#more-btn");
   // Closing hides the control in use, so focus goes back to the button that opened the menu.
   if (!open && panel.contains(document.activeElement)) button.focus();
-  // The toolbar can wrap to more rows, so the menu opens right below it.
-  if (open) panel.style.top = `${$(".stage .tools").offsetTop + button.offsetTop + button.offsetHeight + 8}px`;
   panel.hidden = !open;
   button.setAttribute("aria-expanded", String(open));
 }
+// The toolbar can wrap to more rows, so whatever opens under it follows its real height.
+new ResizeObserver(() => {
+  const tools = $(".stage .tools");
+  $(".stage").style.setProperty("--tools-end", `${tools.offsetTop + tools.offsetHeight + 8}px`);
+}).observe($(".stage .tools"));
 $("#more-btn").addEventListener("click", () => showMore($("#more-panel").hidden));
 // Capture: the menu closes first, and then the tool itself runs and may move focus elsewhere.
 $("#more-panel").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) showMore(false); }, true);
@@ -442,8 +446,8 @@ function setExplode(patch, instant = false) {
   const opening = S.explode.on && !before.on;
   renderExplode();  // first, so the free area is measured with the controls in place
   const stage = $(".stage").getBoundingClientRect();
-  const covered = opening ? { top: $(".stage .tools").getBoundingClientRect().bottom - stage.top,
-    bottom: stage.bottom - $("#explode-panel").getBoundingClientRect().top } : null;
+  const covered = opening ? { top: ($(".stage .tools").getBoundingClientRect().bottom - stage.top) / stage.height,
+    bottom: (stage.bottom - $("#explode-panel").getBoundingClientRect().top) / stage.height } : null;
   viewer.setExplode({ ...S.explode, reframe: opening, covered }, instant);
   // Sample clothes are left out of the view while the wardrobe is in parts.
   if (S.samples && before.on !== S.explode.on) render();

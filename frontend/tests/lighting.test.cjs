@@ -17,7 +17,7 @@ function color() { return { value: null, setHex(value) { this.value = value; }, 
 function fixture(reduced = { matches: false }) {
   const Viewer = loadViewer(reduced);
   const viewer = Object.create(Viewer.prototype);
-  Object.assign(viewer, { lighting: true, doorT: 0, doorTarget: 0, mode: 'wood',
+  Object.assign(viewer, { renderer: { shadowMap: {} }, lighting: true, doorT: 0, doorTarget: 0, mode: 'wood',
     lampStyle: { color: 'amber', shape: 'strip', size: 100, intensity: 80, position: 0, shadow: 40 },
     led: { color: color() }, glow: { color: color(), opacity: 0 }, lampShadow: { opacity: 0 }, lampPositions: new Map(),
     ledMeshes: ['strip', 'spots', 'wash', 'shadow'].map(lampType => ({ userData: { lampType, lampId: '0:0:1', baseX: 0, travel: 1 }, position: { x: 0 }, scale: { set() {}, setScalar() {} } })) });

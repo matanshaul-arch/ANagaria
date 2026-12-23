@@ -5,6 +5,8 @@ import { grainAxis, grainUV, isPlain, tilingNoise } from "../js/finish.js";
 test("only near-neutral colours are treated as paint", () => {
   assert.deepEqual(["#d8ab75", "#7d5236", "#f0e5d2"].map(isPlain), [false, false, false]);
   assert.deepEqual(["#f8f7f4", "#000000", "#808080"].map(isPlain), [true, true, true]);
+  assert.deepEqual(["#2b2d2f", "#121010", "#7f8a80"].map(isPlain), [true, true, true], "dark and greyish lacquers");
+  assert.equal(isPlain("#3b322c"), false, "wenge is dark but still wood");
 });
 
 test("grain noise repeats without a seam and stays in range", () => {

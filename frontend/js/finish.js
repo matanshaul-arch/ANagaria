@@ -6,9 +6,10 @@
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // Near-neutral colours are paint or lacquer, not wood, so they get no grain.
+// Dark colours are judged by the plain difference: anthracite is grey although its ratio is not small.
 export function isPlain(color) {
-  const c = rgb(color), max = Math.max(...c);
-  return max === 0 || (max - Math.min(...c)) / max < 0.06;
+  const c = rgb(color), max = Math.max(...c), spread = max - Math.min(...c);
+  return spread < 12 || spread / max < 0.06;
 }
 
 // Smooth noise in 0..1 that repeats every nx by ny cells, so the texture has no seams.
@@ -41,29 +42,43 @@ export function grainUV(point, axis, normal) {
 export const TILE = [1.6, 0.8];  // metres covered by one texture, along and across the grain
 const SIZE = [1024, 512];
 
-// Colour and relief of one board surface. Growth rings are bands bent by slow noise; fibres and pores are fine and long.
-export function woodMaps(THREE, color, edge) {
-  const [w, h] = SIZE, base = rgb(color), dark = rgb(edge);
-  const canvases = [0, 1].map(() => Object.assign(document.createElement("canvas"), { width: w, height: h }));
-  const contexts = canvases.map((canvas) => canvas.getContext("2d"));
-  const [tone, relief] = contexts.map((g) => g.createImageData(w, h));
+const blank = () => Object.assign(document.createElement("canvas"), { width: SIZE[0], height: SIZE[1] });
+
+// The grain itself is the same for every wood and slow to compute, so it is made once.
+// Growth rings are bands bent by slow noise; fibres and pores are fine and long.
+let grain;
+function woodGrain() {
+  if (grain) return grain;
+  const [w, h] = SIZE, mixes = new Float32Array(w * h), lights = new Float32Array(w * h);
+  const canvas = blank(), g = canvas.getContext("2d"), relief = g.createImageData(w, h);
   const bend = tilingNoise(2, 4, 17), wobble = tilingNoise(6, 18, 29), patch = tilingNoise(2, 6, 41);
   const fibre = tilingNoise(12, 256, 53), fine = tilingNoise(40, 512, 67), pore = tilingNoise(90, 340, 83);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = x / w, v = y / h, i = (y * w + x) * 4;
+    const u = x / w, v = y / h, at = y * w + x, i = at * 4;
     const ring = (v * 14 + bend(u, v) * 2.6 + wobble(u, v) * 0.3) % 1;
     const late = Math.pow(ring, 3) * (1 - Math.pow(ring, 24));  // slow rise, sharp end: late wood
     const hole = Math.max(0, pore(u, v) - 0.74) * 2.6 * (0.35 + late);
-    const mix = Math.min(1, 0.1 + late * 0.24 + (fibre(u, v) - 0.5) * 0.3 + (fine(u, v) - 0.5) * 0.16 + hole * 0.6);
-    const light = 0.98 + (patch(u, v) - 0.5) * 0.14;
-    for (let k = 0; k < 3; k++) tone.data[i + k] = (base[k] + (dark[k] - base[k]) * mix) * light;
+    mixes[at] = Math.min(1, 0.1 + late * 0.24 + (fibre(u, v) - 0.5) * 0.3 + (fine(u, v) - 0.5) * 0.16 + hole * 0.6);
+    lights[at] = 0.98 + (patch(u, v) - 0.5) * 0.14;
     const height = 200 - late * 45 - hole * 150 + (fine(u, v) - 0.5) * 40;
     relief.data[i] = relief.data[i + 1] = relief.data[i + 2] = height;
-    tone.data[i + 3] = relief.data[i + 3] = 255;
+    relief.data[i + 3] = 255;
   }
-  contexts.forEach((g, k) => g.putImageData([tone, relief][k], 0, 0));
-  return canvases.map((canvas, k) => {
-    const texture = new THREE.CanvasTexture(canvas);
+  g.putImageData(relief, 0, 0);
+  return (grain = { mixes, lights, canvas });
+}
+
+// Colour and relief of one board surface. The textures belong to the caller, which disposes them.
+export function woodMaps(THREE, color, edge) {
+  const base = rgb(color), dark = rgb(edge), { mixes, lights, canvas: relief } = woodGrain();
+  const canvas = blank(), g = canvas.getContext("2d"), tone = g.createImageData(...SIZE);
+  for (let at = 0; at < mixes.length; at++) {
+    for (let k = 0; k < 3; k++) tone.data[at * 4 + k] = (base[k] + (dark[k] - base[k]) * mixes[at]) * lights[at];
+    tone.data[at * 4 + 3] = 255;
+  }
+  g.putImageData(tone, 0, 0);
+  return [canvas, relief].map((image, k) => {
+    const texture = new THREE.CanvasTexture(image);
     if (!k) texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = 8;
