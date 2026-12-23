@@ -33,21 +33,36 @@
     </section>
     <section class="stage" aria-label="" data-i18n-attrs="aria-label:html_0449">
       <div class="tools">
+        <button class="btn sm" type="button" id="doors-btn"><span data-i18n="designer_js_0221"></span></button>
+        <label class="atmosphere"><span data-i18n="atmosphere_label"></span>
+          <select id="atmosphere"><option value="day" data-i18n="atmosphere_day"></option><option value="warm" data-i18n="atmosphere_warm"></option><option value="christmas" data-i18n="atmosphere_christmas"></option><option value="magic" data-i18n="atmosphere_magic"></option><option value="none" data-i18n="atmosphere_none"></option></select></label>
+        <button class="btn sm" type="button" id="explode-btn" aria-pressed="false" aria-controls="explode-panel"><span data-i18n="explode_toggle"></span></button>
+        <button class="btn sm" type="button" id="more-btn" aria-expanded="false" aria-controls="more-panel"><span data-i18n="more_btn"></span></button>
+        <button class="btn sm" type="button" id="assembly-skip" hidden><span data-i18n="html_0489"></span></button>
+        <span id="assembly-status" role="status"></span>
+        <a id="ar-quicklook" rel="ar" hidden><img alt="" width="48" height="48" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23335749'/%3E%3C/svg%3E" data-i18n-attrs="alt:html_0458"></a>
+        <span id="ar-status" role="status" aria-live="polite"></span>
+      </div>
+      <div class="more-panel" id="more-panel" role="group" aria-label="" data-i18n-attrs="aria-label:html_0482" hidden>
+        <h3><span data-i18n="more_view"></span></h3>
         <div class="seg ink" role="group" aria-label="" data-i18n-attrs="aria-label:html_0450">
           <button type="button" data-mode="wood" aria-pressed="true"><span data-i18n="html_0451"></span></button>
           <button type="button" data-mode="lines" aria-pressed="false"><span data-i18n="html_0452"></span></button>
         </div>
-        <button class="btn sm" type="button" id="doors-btn" style="background:var(--bg)"><span data-i18n="designer_js_0221"></span></button>
-        <button class="btn sm lighting-toggle" type="button" id="lighting-btn" aria-pressed="false"><span data-i18n="html_0453"></span></button>
-        <button class="btn sm" type="button" id="explode-btn" aria-pressed="false" aria-controls="explode-panel" style="background:var(--bg)"><span data-i18n="explode_toggle"></span></button>
-        <label class="atmosphere"><span data-i18n="atmosphere_label"></span>
-          <select id="atmosphere"><option value="day" data-i18n="atmosphere_day"></option><option value="warm" data-i18n="atmosphere_warm"></option><option value="christmas" data-i18n="atmosphere_christmas"></option><option value="magic" data-i18n="atmosphere_magic"></option><option value="none" data-i18n="atmosphere_none"></option></select></label>
-        <button class="btn sm" type="button" id="fit-btn" style="background:var(--bg)"><span data-i18n="html_0454"></span></button>
-        <button class="btn sm" type="button" id="export-glb" style="background:var(--bg)"><span data-i18n="html_0455"></span></button>
-        <button class="btn sm" type="button" id="export-usdz" style="background:var(--bg)"><span data-i18n="html_0456"></span></button>
-        <button class="btn sm" type="button" id="ar-start" style="background:var(--bg)"><span data-i18n="html_0457"></span></button>
-        <a id="ar-quicklook" rel="ar" hidden><img alt="" width="48" height="48" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23335749'/%3E%3C/svg%3E" data-i18n-attrs="alt:html_0458"></a>
-        <span id="ar-status" role="status" aria-live="polite"></span>
+        <button class="btn sm" type="button" id="fit-btn"><span data-i18n="html_0454"></span></button>
+        <button class="btn sm lighting-toggle" data-close type="button" id="lighting-btn" aria-pressed="false"><span data-i18n="html_0453"></span></button>
+        <h3><span data-i18n="more_try"></span></h3>
+        <button class="btn sm" data-close type="button" id="assembly-start"><span data-i18n="html_0488"></span></button>
+        <button class="btn sm" type="button" id="samples-btn" aria-pressed="false"><span data-i18n="designer_js_0224"></span></button>
+        <select id="sample-type" aria-label="" data-i18n-attrs="aria-label:html_0483"><option value="shirt" data-i18n="html_0484"></option><option value="coat" data-i18n="html_0485"></option></select>
+        <button class="btn sm" type="button" id="sample-add"><span data-i18n="html_0486"></span></button>
+        <button class="btn sm" type="button" id="sample-remove"><span data-i18n="html_0487"></span></button>
+        <span id="sample-status" role="status"></span>
+        <h3><span data-i18n="more_share"></span></h3>
+        <button class="btn sm" data-close type="button" id="ar-start"><span data-i18n="html_0457"></span></button>
+        <button class="btn sm" data-close type="button" id="share-image"><span data-i18n="html_0490"></span></button>
+        <button class="btn sm" data-close type="button" id="export-glb"><span data-i18n="html_0455"></span></button>
+        <button class="btn sm" data-close type="button" id="export-usdz"><span data-i18n="html_0456"></span></button>
       </div>
       <div class="lighting-panel" id="lighting-panel" hidden>
         <strong><span data-i18n="html_0459"></span></strong>
@@ -59,6 +74,7 @@
         <label class="light-range"><span data-i18n="html_0479"></span> <input id="light-position" type="range" min="-100" max="100" value="0" step="10"><output id="light-position-value"><span data-i18n="designer_js_0237"></span></output></label>
         <label class="light-range"><span data-i18n="html_0480"></span> <input id="light-shadow" type="range" min="0" max="100" value="40" step="10"><output id="light-shadow-value">40%</output></label>
         <small><span data-i18n="html_0481"></span></small>
+        <button class="btn sm" type="button" id="lighting-off"><span data-i18n="lighting_off"></span></button>
       </div>
       <div class="explode-panel" id="explode-panel" role="group" aria-label="" data-i18n-attrs="aria-label:explode_toggle" hidden>
         <div class="explode-row">
@@ -70,20 +86,6 @@
           <input id="explode-amount" type="range" min="0" max="100" value="100" step="5"><output id="explode-amount-value">100%</output></label>
         <div class="explode-parts" id="explode-parts" role="group" aria-label="" data-i18n-attrs="aria-label:explode_parts"></div>
       </div>
-      <details class="stage-extras"><summary><span data-i18n="html_0482"></span></summary>
-        <button class="btn sm" type="button" id="samples-btn" aria-pressed="false"><span data-i18n="designer_js_0224"></span></button>
-        <select id="sample-type" aria-label="" data-i18n-attrs="aria-label:html_0483">
-          <option value="shirt" data-i18n="html_0484"></option><option value="coat" data-i18n="html_0485"></option>
-        </select>
-        <button class="btn sm" type="button" id="sample-add"><span data-i18n="html_0486"></span></button>
-        <button class="btn sm" type="button" id="sample-remove"><span data-i18n="html_0487"></span></button>
-        <span id="sample-status" role="status"></span>
-        <button class="btn sm" type="button" id="assembly-start"><span data-i18n="html_0488"></span></button>
-        <button class="btn sm" type="button" id="assembly-skip" hidden><span data-i18n="html_0489"></span></button>
-        <span id="assembly-status" role="status"></span>
-
-        <button class="btn sm" type="button" id="share-image"><span data-i18n="html_0490"></span></button>
-      </details>
       <div class="issues" id="issues" role="alert"></div>
       <p class="hint"><span data-i18n="html_0491"></span></p>
     </section>

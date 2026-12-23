@@ -413,6 +413,27 @@ $("#atmosphere").addEventListener("change", (e) => {
   viewer.setAtmosphere(e.target.value);
 });
 
+// ---------- "more" menu ----------
+
+function showMore(open) {
+  const panel = $("#more-panel"), button = $("#more-btn");
+  // Closing hides the control in use, so focus goes back to the button that opened the menu.
+  if (!open && panel.contains(document.activeElement)) button.focus();
+  // The toolbar can wrap to more rows, so the menu opens right below it.
+  if (open) panel.style.top = `${$(".stage .tools").offsetTop + button.offsetTop + button.offsetHeight + 8}px`;
+  panel.hidden = !open;
+  button.setAttribute("aria-expanded", String(open));
+}
+$("#more-btn").addEventListener("click", () => showMore($("#more-panel").hidden));
+// Capture: the menu closes first, and then the tool itself runs and may move focus elsewhere.
+$("#more-panel").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) showMore(false); }, true);
+document.addEventListener("pointerdown", (e) => { if (!$("#more-panel").hidden && !e.target.closest("#more-panel, #more-btn")) showMore(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("#more-panel").hidden) return;
+  e.preventDefault();
+  showMore(false);
+});
+
 // ---------- exploded view ----------
 
 function setExplode(patch, instant = false) {
@@ -447,7 +468,7 @@ function renderExplode() {
     .map(({ kind, count }) => `<button type="button" class="chip" data-part="${kind}" aria-pressed="${kind === highlight}">${he(`part_${kind}`)} ×${count}</button>`).join("");
   if (focused) $(`#explode-parts [data-part="${focused}"]`)?.focus();
 }
-$("#explode-btn").addEventListener("click", () => setExplode({ on: !S.explode.on, amount: 1, step: null, highlight: null }));
+$("#explode-btn").addEventListener("click", () => { showMore(false); setExplode({ on: !S.explode.on, amount: 1, step: null, highlight: null }); });
 $("#explode-amount").addEventListener("input", (e) => setExplode({ amount: Number(e.target.value) / 100 }, true));
 for (const [id, move] of [["prev", -1], ["next", 1]]) {
   $(`#explode-${id}`).addEventListener("click", (e) => {
@@ -460,12 +481,14 @@ $("#explode-parts").addEventListener("click", (e) => {
   const kind = e.target.closest("[data-part]")?.dataset.part;
   if (kind) setExplode({ highlight: S.explode.highlight === kind ? null : kind });
 });
-$("#lighting-btn").addEventListener("click", () => {
+function toggleLighting() {
   S = { ...S, lighting: !S.lighting };
   $("#lighting-btn").setAttribute("aria-pressed", String(S.lighting));
   $("#lighting-panel").hidden = !S.lighting || S.explode.on;
   viewer.setLighting(S.lighting);
-});
+}
+$("#lighting-btn").addEventListener("click", toggleLighting);
+$("#lighting-off").addEventListener("click", () => { toggleLighting(); $("#more-btn").focus(); });
 function updateLampStyle() {
   const size = Number($("#light-size").value), intensity = Number($("#light-intensity").value);
   const position = Number($("#light-position").value), shadow = Number($("#light-shadow").value);

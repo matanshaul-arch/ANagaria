@@ -43,8 +43,22 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 .stage canvas { display: block; }
 #explode-btn[aria-pressed="true"] { border-color: var(--gr); font-weight: 700; }
 .stage .tools { position: absolute; top: 14px; inset-inline-start: 14px; display: flex; gap: 10px; z-index: 2; flex-wrap: wrap; }
-.lighting-toggle { background: var(--bg); }
-.lighting-toggle[aria-pressed="true"] { background: #624017; border-color: #a77a39; color: #fff4d8; }
+.stage .tools .btn, .more-panel .btn { background: var(--bg); }
+.stage .tools [role="status"]:not(:empty) { align-self: center; padding: 6px 12px; border-radius: var(--r-btn); background: var(--bg); color: var(--ink); font-size: 14px; }
+#more-btn::after { content: "▾" / ""; margin-inline-start: 6px; }
+#more-btn[aria-expanded="true"] { border-color: var(--gr); font-weight: 700; }
+.more-panel { position: absolute; z-index: 4; inset-inline-start: 14px; width: min(340px, calc(100% - 28px)); max-height: calc(100% - 85px); overflow-y: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px; border: 1px solid var(--ln); border-radius: 14px; background: var(--bg);
+  color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.more-panel[hidden], .more-panel [hidden] { display: none; }
+.more-panel h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; color: var(--mut); }
+.more-panel h3:first-child { margin-top: 0; }
+.more-panel .seg, .more-panel [role="status"] { grid-column: 1 / -1; }
+.more-panel [role="status"]:empty { display: none; }
+.more-panel .seg button { flex: 1; }
+.more-panel .btn { padding-inline: 8px; }
+.more-panel select { min-width: 0; padding: 4px 8px; border: 1px solid var(--ln); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+.more-panel .lighting-toggle[aria-pressed="true"] { background: #624017; border-color: #a77a39; color: #fff4d8; }
 .lighting-panel { position: absolute; z-index: 3; top: 68px; inset-inline-start: 14px; display: grid; gap: 8px;
   width: 260px; max-height: calc(100% - 85px); overflow-y: auto; padding: 14px; border: 1px solid var(--ln); border-radius: 14px; background: var(--bg);
   color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
@@ -111,6 +125,11 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
   .d-main { display: block; min-height: 0; overflow: auto; padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .stage { width: 100%; height: max(320px, calc(100dvh - 225px)); overflow: hidden; }
   .stage .tools { inset-inline: 8px; top: 8px; gap: 4px; }
+  .stage .tools .btn { padding-inline: 6px; }
+  .stage .atmosphere { padding: 0; }
+  .stage .atmosphere select { width: 98px; padding: 0 6px; }
+  .atmosphere > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* still names the list */
+  .more-panel { inset-inline-start: 8px; width: calc(100% - 16px); max-height: calc(100% - 70px); }
   .stage .hint { padding-inline: 8px; font-size: 11px; }
   .panel, .chat { display: none; position: fixed; z-index: 6; inset-inline: 0; bottom: calc(60px + env(safe-area-inset-bottom, 0px));
     width: 100%; height: min(65dvh, 580px); min-height: 0; background: var(--bg); border: 1px solid var(--ln);
@@ -128,7 +147,6 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
   .designer input[type="range"] { min-height: 46px; }
   .d-head .logo { min-height: 46px; }
   .lighting-panel { top: 104px; max-height: calc(100% - 115px); width: min(260px, calc(100% - 20px)); }
-  .stage-extras { bottom: 28px; }
   .chat .chat-head [data-collapse] { display: none; }
 }
 #assembly-skip[hidden] { display: none; }
@@ -145,10 +163,9 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 .explode-parts { display: flex; flex-wrap: wrap; gap: 6px; }
 .explode-parts .chip { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .explode-parts .chip[aria-pressed="true"] { background: var(--gr); border-color: var(--gr); color: var(--on); }
-.stage.exploded .stage-extras { display: none; }
 @media (max-width: 760px) {
   /* A small stage: while the wardrobe is in parts, keep only the controls that matter for it. */
-  .stage.exploded .tools > :not(#explode-btn, #fit-btn, .seg), .stage.exploded .hint { display: none; }
+  .stage.exploded .tools > :not(#explode-btn, #more-btn), .stage.exploded .hint { display: none; }
   .explode-panel { bottom: 58px; inset-inline: 8px; padding: 8px 10px; gap: 4px; }
   .explode-parts { flex-wrap: nowrap; overflow-x: auto; }
   .explode-parts .chip { flex: none; }
@@ -165,9 +182,6 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 .photo-proposal label { display: grid; gap: 4px; }
 .photo-proposal input, .photo-proposal select { min-height: 36px; min-width: 0; color: var(--ink); background: var(--bg); border: 1px solid var(--ln); border-radius: 6px; padding: 4px 8px; font: inherit; }
 
-.stage-extras { position: absolute; bottom: 40px; inset-inline-end: 14px; z-index: 2; background: var(--paper, #fff); padding: 8px; border-radius: 8px; max-height: 45%; overflow: auto; }
-.stage-extras summary { cursor: pointer; }
-.stage-extras[open] .btn { margin: 4px; }
 
 .history { display: inline-flex; gap: 6px; }
 .measure-guide summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; }

@@ -37,12 +37,12 @@ main:focus { outline: none; }
 /* Control borders need 3:1 against the background. */
 .field input, .field textarea, .field select, .composer input, .lighting-panel select, .chip, .counter button, .icon-btn,
 .seg, .stepper button, .cells button, .tile, main input:not([type="checkbox"]):not([type="range"]), main select, main textarea,
-.modal input, .stage-extras select { border-color: var(--field-ln); }
+.modal input, .more-panel select { border-color: var(--field-ln); }
 main .field.err input, .cells button.bad { border-color: var(--bad); }
 .cells button[aria-pressed="true"]:not(.bad), .tile[aria-pressed="true"] { border-color: var(--gr); }
 
 /* Touch targets of at least 44px. */
-.btn.sm, .chip, .seg button, .stepper button, .suggest .chip, .lighting-panel select, .stage-extras select, summary { min-height: 44px; }
+.btn.sm, .chip, .seg button, .stepper button, .suggest .chip, .lighting-panel select, .more-panel select, summary { min-height: 44px; }
 .counter button { width: 44px; height: 44px; }
 summary { display: list-item; align-content: center; cursor: pointer; }
 
@@ -66,5 +66,4 @@ summary { display: list-item; align-content: center; cursor: pointer; }
                 border: 1px solid currentColor; border-radius: 6px; cursor: pointer; }
 .a11y-panel a, .logo { min-height: 44px; display: inline-flex; align-items: center; }
 /* The page style left this box white in dark themes, hiding its light text. */
-.stage-extras { background: var(--bg); color: var(--ink); }
 main input:not([type="checkbox"]):not([type="range"]):not([type="color"]):not([type="file"]) { min-height: 44px; }
