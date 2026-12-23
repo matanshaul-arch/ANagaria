@@ -7,34 +7,13 @@ import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer
 import { cellWidth, doorCount, hasRail } from "./geometry.js";
 import { buildBackdrop } from "./backdrop.js";
 import { buildRoom } from "./room.js";
+import { boardGeometry, buildReflections, cornerTexture, grainAxis, isPlain, woodMaps } from "./finish.js";
 import { explodeOffset, KINDS, partTarget, STEPS } from "./explode.js";
 
 const M = (mm) => mm / 1000;
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (t) => 1 - Math.pow(1 - t, 3); // close to cubic-bezier(.2,.7,.2,1)
-
-function woodTexture(color, edge) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d");
-  g.fillStyle = color;
-  g.fillRect(0, 0, 256, 256);
-  g.globalAlpha = 0.18;
-  g.strokeStyle = edge;
-  for (let i = 0; i < 26; i++) {
-    g.lineWidth = 1 + (i % 3);
-    g.beginPath();
-    const y = (i * 256) / 26 + Math.sin(i) * 4;
-    g.moveTo(0, y);
-    g.bezierCurveTo(80, y + 6 * Math.sin(i * 1.7), 170, y - 6 * Math.cos(i), 256, y + 3);
-    g.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
 
 function glowTexture() {
   const canvas = document.createElement("canvas");
@@ -119,9 +98,12 @@ export class Viewer {
     this.dashMat = new THREE.LineDashedMaterial({ color: css("--ink"), dashSize: 0.03, gapSize: 0.02 });
     this.dimMat = new THREE.LineBasicMaterial({ color: css("--grt") });
     this.metal = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: 0.9, roughness: 0.3 });
-    this.black = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 });
+    this.black = new THREE.MeshStandardMaterial({ color: 0x232323, metalness: 0.55, roughness: 0.38 });
     this.brass = new THREE.MeshStandardMaterial({ color: 0xb08d57, metalness: 0.8, roughness: 0.35 });
     this.mirror = new THREE.MeshStandardMaterial({ color: 0xdfe7ea, metalness: 1, roughness: 0.06 });
+    this.corners = new THREE.MeshBasicMaterial({ color: 0x1a0f06, map: cornerTexture(THREE), transparent: true, opacity: 0.5, depthWrite: false });
+    this.seam = new THREE.MeshBasicMaterial({ color: 0x120b06 });
+    this.reflections = {};
     this.led = new THREE.MeshBasicMaterial({ color: 0xffd085 });
     this.glow = new THREE.MeshBasicMaterial({ color: 0xffbd60, map: glowTexture(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     this.lampShadow = new THREE.MeshBasicMaterial({ color: 0x000000, map: this.glow.map, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -149,11 +131,27 @@ export class Viewer {
   }
 
   setMaterials(list) {
+    for (const { body, dark } of Object.values(this.materials)) for (const one of [body, dark]) {
+      one.map?.dispose();
+      one.bumpMap?.dispose();
+      one.dispose();
+    }
     this.materials = Object.fromEntries(list.map((m) => {
-      const map = woodTexture(m.color, m.edge);
-      return [m.code, { body: new THREE.MeshStandardMaterial({ map, roughness: 0.75 }),
-                        dark: new THREE.MeshStandardMaterial({ color: m.edge, roughness: 0.85 }) }];
+      const plain = isPlain(m.color);
+      const body = new THREE.MeshStandardMaterial({ color: plain ? m.color : 0xffffff, roughness: plain ? 0.42 : 0.6 });
+      if (plain) body.color.multiplyScalar(0.9);  // paint keeps room for highlights instead of burning out
+      // The back board is the same wood, a little deeper in tone.
+      const dark = new THREE.MeshStandardMaterial({ color: plain ? m.edge : 0xc4bcb4, roughness: 0.75 });
+      return [m.code, { body, dark, grain: plain ? null : [m.color, m.edge] }];
     }));
+  }
+
+  // The grain is drawn when a material is first shown, so opening the page does not wait for all of them.
+  _paintGrain(mat) {
+    if (!mat?.grain) return;
+    const [map, relief] = woodMaps(THREE, ...mat.grain);
+    mat.grain = null;
+    for (const one of [mat.body, mat.dark]) Object.assign(one, { map, bumpMap: relief, bumpScale: 0.6, needsUpdate: true });
   }
 
   update(data, c, { selected = null, badCells = [], mode = this.mode, doorsOpen = true, samples = false } = {}) {
@@ -171,6 +169,8 @@ export class Viewer {
     this.ledMeshes = [];
     this.parts = [];
     const mat = this.materials[data.material] || Object.values(this.materials)[0];
+    this._paintGrain(mat);
+    this.boards = 0;
     data.walls.forEach((wall, wi) => this.root.add(this._wall(data, wall, wi, c, mat, selected, badCells)));
     if (this.sampleSelection && !this.sampleRails.has(this.sampleSelection.key)) this.sampleSelection = null;
     this._dims(data);
@@ -397,8 +397,9 @@ export class Viewer {
 
   // ---------- building ----------
 
-  _box(w, h, d, material, x, y, z, parent, solid = true) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  _box(w, h, d, material, x, y, z, parent, solid = true, kind = null) {
+    const geometry = solid ? boardGeometry(THREE, w, h, d, { axis: grainAxis(kind), seed: this.boards++, radius: kind === "door" ? 0.004 : 0.0025 }) : new THREE.BoxGeometry(w, h, d);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.userData.solid = solid;
     mesh.castShadow = mesh.receiveShadow = solid;
@@ -423,9 +424,9 @@ export class Viewer {
     // Side walls of a walk-in also step outwards, so their parts do not meet in the middle.
     if (wi) { g.userData.home = g.position.clone(); g.userData.away = new THREE.Vector3(wi === 1 ? -1.4 : 1.4, 0, 1.2); }
 
-    this._part(this._box(W, H, 0.006, mat.dark, W / 2, H / 2, 0.003, g), "back", { width: W });
-    this._part(this._box(p, H, D, mat.body, p / 2, H / 2, D / 2, g), "side", { width: W, index: 0 });
-    this._part(this._box(p, H, D, mat.body, W - p / 2, H / 2, D / 2, g), "side", { width: W, index: 1 });
+    this._part(this._box(W, H, 0.006, mat.dark, W / 2, H / 2, 0.003, g, true, "back"), "back", { width: W });
+    this._part(this._box(p, H, D, mat.body, p / 2, H / 2, D / 2, g, true, "side"), "side", { width: W, index: 0 });
+    this._part(this._box(p, H, D, mat.body, W - p / 2, H / 2, D / 2, g, true, "side"), "side", { width: W, index: 1 });
     this._part(this._box(W, p, D, mat.body, W / 2, p / 2, D / 2, g), "bottom", { width: W });
     this._part(this._box(W, p, D, mat.body, W / 2, H - p / 2, D / 2, g), "top", { width: W });
 
@@ -434,7 +435,7 @@ export class Viewer {
       const x0 = ci * cw + (ci === 0 ? p : p / 2), x1 = (ci + 1) * cw - (ci === n - 1 ? p : p / 2);
       const iw = x1 - x0, cx = (x0 + x1) / 2, top = H - p;
       this.buildPhase = "partitions";
-      if (ci) this._part(this._box(p, H - 2 * p, D - 0.006, mat.body, ci * cw, H / 2, D / 2 + 0.003, g), "partition", { width: W });
+      if (ci) this._part(this._box(p, H - 2 * p, D - 0.006, mat.body, ci * cw, H / 2, D / 2 + 0.003, g, true, "partition"), "partition", { width: W });
       this.buildPhase = "drawers";
       let y = p;
       for (let d = 0; d < cell.drawers; d++) {
@@ -445,6 +446,15 @@ export class Viewer {
       }
       const shelfTop = hasRail(cell) ? top - M(c.hang_height) : top;
       this.buildPhase = "shelves";
+      // Soft darkness at the back of every compartment, between one shelf and the next.
+      const gap = (shelfTop - y) / (cell.shelves + 1), levels = Array.from({ length: cell.shelves + 1 }, (_, s) => y + gap * s);
+      levels.push(top);
+      for (let s = 0; s < levels.length - 1; s++) {
+        const shade = new THREE.Mesh(new THREE.PlaneGeometry(iw, levels[s + 1] - levels[s]), this.corners);
+        shade.position.set(cx, (levels[s] + levels[s + 1]) / 2, 0.0085);
+        shade.userData.contact = true;
+        g.add(shade);
+      }
       for (let s = 1; s <= cell.shelves; s++) {
         const lampId = `${wi}:${ci}:${s}`;
         const firstLampMesh = this.ledMeshes.length;
@@ -764,6 +774,7 @@ export class Viewer {
     this.scene.add(outline);
     this.assembly.outline = outline;
     this._assemblyFrame(this.assembly.start);
+    this._showContact();
     return true;
   }
 
@@ -809,6 +820,7 @@ export class Viewer {
       part.object.position.copy(part.position);
       part.object.visible = part.visible;
     }
+    this._showContact();
     onFinish();
   }
 
@@ -900,11 +912,20 @@ export class Viewer {
     };
     if (data.doors === "hinged") {
       const cw = W / count;
+      // The gap between closed doors is dark; once they open there is no gap to see.
+      const seams = Array.from({ length: count - 1 }, (_, i) => {
+        const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.007, H - 0.004), this.seam);
+        seam.position.set((i + 1) * cw, H / 2, D + 0.001);
+        seam.userData.contact = true;
+        g.add(seam);
+        return seam;
+      });
+      this.doors.push((t) => { for (const seam of seams) seam.scale.x = t > 0.02 ? 1e-4 : 1; });
       for (let i = 0; i < count; i++) {
         const leftHinge = i % 2 === 0;
         const pivot = new THREE.Group();
         pivot.position.set(leftHinge ? i * cw : (i + 1) * cw, H / 2, D + p / 2);
-        const door = this._box(cw - 0.003, H - 0.004, p, i === mirrorAt ? this.mirror : mat.body, (leftHinge ? 1 : -1) * cw / 2, 0, 0, pivot);
+        const door = this._box(cw - 0.005, H - 0.004, p, i === mirrorAt ? this.mirror : mat.body, (leftHinge ? 1 : -1) * cw / 2, 0, 0, pivot, true, "door");
         door.userData.door = true;
         addHandle(door, (leftHinge ? 1 : -1) * (cw / 2 - 0.05));
         g.add(this._part(pivot, "door", { width: W, index: i, count }));
@@ -914,7 +935,7 @@ export class Viewer {
       const pw = W / count + 0.02;
       for (let i = 0; i < count; i++) {
         const front = i % 2 === 1, baseX = Math.min(Math.max(pw / 2, (i + 0.5) * (W / count)), W - pw / 2);
-        const door = this._box(pw, H - 0.004, p, i === mirrorAt ? this.mirror : mat.body, baseX, H / 2, D + p * (front ? 1.7 : 0.5), g);
+        const door = this._box(pw, H - 0.004, p, i === mirrorAt ? this.mirror : mat.body, baseX, H / 2, D + p * (front ? 1.7 : 0.5), g, true, "door");
         door.userData.door = true;
         addHandle(door, (i % 2 ? -1 : 1) * (pw / 2 - 0.04));
         this._part(door, "door", { width: W, index: i, count });
@@ -992,7 +1013,7 @@ export class Viewer {
       if (!o.isMesh || !o.userData.solid) return;
       o.material.visible = !lines || o.material === this.hitMat;
       if (lines && !o.userData.hasEdges) {
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry), o.userData.door ? this.dashMat : this.lineMat);
+        const edges = new THREE.LineSegments(this._outline(o.geometry), o.userData.door ? this.dashMat : this.lineMat);
         if (o.userData.door) edges.computeLineDistances();
         edges.userData.edges = true;
         o.add(edges);
@@ -1002,6 +1023,32 @@ export class Viewer {
     // Shared materials: restore visibility for the wood view.
     if (!lines) Object.values(this.materials).forEach((m) => { m.body.visible = m.dark.visible = true; });
     [this.metal, this.black, this.brass, this.mirror].forEach((m) => { m.visible = !lines; });
+    this._reflect(inRoom && this.atmosphere !== "day" || (this.lighting && !lines));
+    this._showContact();
+  }
+
+  // Drawings show a board as a plain box, without its rounded rim.
+  _outline(geometry) {
+    const { width, height, depth } = geometry.parameters || {};
+    const box = depth ? new THREE.BoxGeometry(width, height, depth) : geometry;
+    const edges = new THREE.EdgesGeometry(box);
+    if (box !== geometry) box.dispose();
+    return edges;
+  }
+
+  // Corner darkness belongs to the finished wardrobe, not to loose parts or drawings.
+  _showContact() {
+    const whole = this.mode !== "lines" && !this.explodeT && !this.assembly;
+    this.root.traverse((o) => { if (o.userData.contact) o.visible = whole; });
+  }
+
+  // Reflections follow the light in the room.
+  _reflect(evening) {
+    const key = evening ? "evening" : "day";
+    const map = this.reflections[key] ||= buildReflections(THREE, this.renderer, evening);
+    const set = (material, power) => { material.envMap = map; material.envMapIntensity = power; };
+    for (const { body, dark } of Object.values(this.materials)) { set(body, 0.28); set(dark, 0.18); }
+    for (const material of [this.metal, this.black, this.brass, this.mirror]) set(material, 1);
   }
 
   _dispose() {
