@@ -2,16 +2,17 @@
 import time
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import services, workflow
+from .. import services, settings, workflow
 from ..db import Configuration, User, get_db
-from ..security import error, make_share_token, optional_user, read_share_token, require_user
+from ..security import RateLimiter, client_ip, error, make_share_token, optional_user, read_share_token, require_user
 
 router = APIRouter()
+limiter = RateLimiter(settings.DESIGN_RATE_PER_MINUTE)
 
 
 class CreateIn(BaseModel):
@@ -64,7 +65,8 @@ def read_shared(body: ShareRead, db: Session = Depends(get_db)):
 
 
 @router.post("/configurations")
-def create(body: CreateIn, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+def create(body: CreateIn, request: Request, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    limiter.check(client_ip(request))
     conf = services.create_config(db, user, body.category, body.model_id)
     return services.view(db, conf, guest_token=True)
 

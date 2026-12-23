@@ -88,7 +88,7 @@ def test_oversized_unsigned_token_is_401(client, token):
 def test_adopt_stays_valid_only_while_later_revisions_keep_the_schema():
     """adopt compares a legacy database with today's models. Revisit it before adding a schema revision."""
     versions = Path(__file__).resolve().parents[1] / "migrations" / "versions"
-    assert sorted(p.name[:4] for p in versions.glob("0*.py")) == ["0001", "0002", "0003", "0004"]
+    assert sorted(p.name[:4] for p in versions.glob("0*.py")) == ["0001", "0002", "0003", "0004", "0005"]
 
 
 def test_row_level_security_covers_every_table(monkeypatch):

@@ -54,6 +54,10 @@ def create_config(db: Session, user: User | None, category: str | None, model_id
     return conf
 
 
+def current_rules(db: Session) -> tuple:
+    return active_rules(db, "constraints"), active_rules(db, "pricing")
+
+
 def _fixed_price(db: Session, cfg_data: dict) -> tuple[str, int] | None:
     model_id = cfg_data.get("model_id")
     model = db.get(CatalogModel, model_id) if model_id else None
@@ -62,10 +66,10 @@ def _fixed_price(db: Session, cfg_data: dict) -> tuple[str, int] | None:
     return None
 
 
-def evaluate(db: Session, data: dict) -> dict:
-    """Validation issues and authoritative quote for a configuration document."""
-    c = active_rules(db, "constraints").data
-    p_rule = active_rules(db, "pricing")
+def evaluate(db: Session, data: dict, rules: tuple | None = None) -> dict:
+    """Validation issues and authoritative quote for a configuration document. A list passes the rules it already loaded."""
+    c_rule, p_rule = rules or current_rules(db)
+    c = c_rule.data
     cfg = domain.parse(data)
     issues = domain.validate(cfg, c)
     quote = pricing.calculate(cfg, p_rule.data, c, _fixed_price(db, data))

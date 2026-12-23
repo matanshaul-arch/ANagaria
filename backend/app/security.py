@@ -99,12 +99,17 @@ def require_admin(user: User = Depends(require_user)) -> User:
 
 class RateLimiter:
     # shortcut: in-process memory, per instance; move to a shared store if the backend scales out
+    MAX_KEYS = 10_000
+
     def __init__(self, per_minute: int):
         self.per_minute = per_minute
         self.hits: dict[str, deque] = defaultdict(deque)
 
     def check(self, key: str) -> None:
         now = time.monotonic()
+        if len(self.hits) > self.MAX_KEYS:  # forget addresses that stopped calling, so memory does not grow forever
+            for old in [k for k, calls in self.hits.items() if not calls or now - calls[-1] > 60]:
+                del self.hits[old]
         q = self.hits[key]
         while q and now - q[0] > 60:
             q.popleft()

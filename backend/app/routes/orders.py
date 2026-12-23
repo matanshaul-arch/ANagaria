@@ -25,8 +25,8 @@ def _own_order(db: Session, order_id: int, user: User) -> Order:
 
 @router.get("/orders")
 def my_orders(user: User = Depends(require_user), db: Session = Depends(get_db)):
-    orders = db.scalars(select(Order).where(Order.customer_id == user.id).order_by(Order.id.desc()))
-    return [workflow.order_view(db, o) for o in orders]
+    orders = list(db.scalars(select(Order).where(Order.customer_id == user.id).order_by(Order.id.desc())))
+    return workflow.order_views(db, orders)
 
 
 @router.get("/orders/{order_id}")

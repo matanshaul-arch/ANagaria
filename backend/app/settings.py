@@ -43,6 +43,8 @@ AI_DAILY_PER_IP = int(_env("AI_DAILY_PER_IP", "50"))  # example value
 
 # Login and registration attempts per minute per client IP.
 AUTH_RATE_PER_MINUTE = int(_env("AUTH_RATE_PER_MINUTE", "10"))
+# New designs per minute per client IP: each one is a stored row, and guests can create them.
+DESIGN_RATE_PER_MINUTE = int(_env("DESIGN_RATE_PER_MINUTE", "30"))
 # Proxies in front of the app that append to X-Forwarded-For. 0 means this app does not read the header itself (uvicorn still applies it from 127.0.0.1).
 TRUSTED_PROXY_HOPS = int(_env("TRUSTED_PROXY_HOPS", "0" if IS_DEV else "1"))
 

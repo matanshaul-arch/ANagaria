@@ -11,15 +11,15 @@ import hmac
 import json
 import secrets
 
-from sqlalchemy import select, update
+from sqlalchemy import select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import settings
-from .db import (Configuration, visible_email, CustomerAcceptance, Order, Payment, PaymentEvent, ProfessionalReview, Quote, User,
+from .db import (Configuration, ConfigurationVersion, visible_email, CustomerAcceptance, Order, Payment, PaymentEvent, ProfessionalReview, Quote, User,
                  audit, now)
 from .security import error
-from .services import quote_view, store_quote, version_data
+from .services import quote_view, store_quote
 
 SUBMITTED, REVISION, PAYMENT_PENDING, PAID = "SUBMITTED", "REVISION_PENDING_CUSTOMER", "PAYMENT_PENDING", "PAID"
 
@@ -190,25 +190,46 @@ def process_event(db: Session, body: bytes) -> str:
 
 
 def order_view(db: Session, order: Order, admin: bool = False) -> dict:
-    sub_quote = db.scalars(select(Quote).where(Quote.config_id == order.config_id,
-                                               Quote.config_version == order.submitted_version).order_by(Quote.id)).first()
-    cur_quote = db.get(Quote, order.current_quote_id)
-    payment = db.scalars(select(Payment).where(Payment.order_id == order.id).order_by(Payment.id.desc())).first()
-    out = {
-        "id": order.id, "status": order.status, "config_id": order.config_id,
-        "created_at": order.created_at.isoformat(), "carpenter_note": order.carpenter_note,
-        "submitted": {"version": order.submitted_version, "data": version_data(db, order.config_id, order.submitted_version),
-                      "quote": quote_view(sub_quote) if sub_quote else None},
-        "current": {"version": order.current_version, "data": version_data(db, order.config_id, order.current_version),
-                    "quote": quote_view(cur_quote) if cur_quote else None},
-        "payment": {"status": payment.status, "amount": payment.amount, "currency": payment.currency,
-                    "url": payment.url if payment.status == "pending" and settings.IS_DEV else None,
-                    # Only the development sandbox can take a payment until a provider exists (T06).
-                    "online": settings.IS_DEV,
-                    "version": payment.config_version} if payment else None,
-    }
-    if admin:
-        customer = db.get(User, order.customer_id)
-        out["customer"] = {"id": customer.id, "name": customer.name, "email": visible_email(customer.email),
-                           "phone": customer.phone} if customer else None
-    return out
+    return order_views(db, [order], admin)[0]
+
+
+def order_views(db: Session, orders: list[Order], admin: bool = False) -> list[dict]:
+    """The same view for a whole list. A fixed number of queries, however many orders."""
+    if not orders:
+        return []
+    ids, config_ids = [o.id for o in orders], {o.config_id for o in orders}
+    wanted = {(o.config_id, v) for o in orders for v in (o.submitted_version, o.current_version)}
+    designs = {(v.config_id, v.version): v.data for v in db.scalars(select(ConfigurationVersion).where(
+        tuple_(ConfigurationVersion.config_id, ConfigurationVersion.version).in_(wanted)))}
+    quotes, first_quote = {}, {}
+    for q in db.scalars(select(Quote).where(Quote.config_id.in_(config_ids)).order_by(Quote.id)):
+        quotes[q.id] = q
+        first_quote.setdefault((q.config_id, q.config_version), q)
+    payments = {p.order_id: p for p in db.scalars(select(Payment).where(Payment.order_id.in_(ids)).order_by(Payment.id))}  # newest wins
+    people = {u.id: u for u in db.scalars(select(User).where(User.id.in_({o.customer_id for o in orders})))} if admin else {}
+
+    def offer(order: Order, version: int, quote: Quote | None) -> dict:
+        if (order.config_id, version) not in designs:
+            raise error(404, "not_found", "הגרסה לא נמצאה")
+        return {"version": version, "data": designs[order.config_id, version], "quote": quote_view(quote) if quote else None}
+
+    views = []
+    for order in orders:
+        payment = payments.get(order.id)
+        out = {
+            "id": order.id, "status": order.status, "config_id": order.config_id,
+            "created_at": order.created_at.isoformat(), "carpenter_note": order.carpenter_note,
+            "submitted": offer(order, order.submitted_version, first_quote.get((order.config_id, order.submitted_version))),
+            "current": offer(order, order.current_version, quotes.get(order.current_quote_id)),
+            "payment": {"status": payment.status, "amount": payment.amount, "currency": payment.currency,
+                        "url": payment.url if payment.status == "pending" and settings.IS_DEV else None,
+                        # Only the development sandbox can take a payment until a provider exists (T06).
+                        "online": settings.IS_DEV,
+                        "version": payment.config_version} if payment else None,
+        }
+        if admin:
+            customer = people.get(order.customer_id)
+            out["customer"] = {"id": customer.id, "name": customer.name, "email": visible_email(customer.email),
+                               "phone": customer.phone} if customer else None
+        views.append(out)
+    return views

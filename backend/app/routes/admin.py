@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import cutlist, domain, nesting, workflow
+from .. import cutlist, domain, nesting, services, workflow
 from ..db import CatalogModel, Configuration, Material, Order, ProfessionalReview, Quote, RuleSet, User, audit, get_db
 from ..rules import active_rules
 from ..services import version_data
@@ -30,7 +30,7 @@ def orders(status: str | None = None, admin: User = Depends(require_admin), db: 
     q = select(Order).order_by(Order.id.desc())
     if status:
         q = q.where(Order.status == status)
-    return [workflow.order_view(db, o, admin=True) for o in db.scalars(q)]
+    return workflow.order_views(db, list(db.scalars(q)), admin=True)
 
 
 @router.get("/orders/{order_id}")
@@ -107,7 +107,8 @@ def customers(admin: User = Depends(require_admin), db: Session = Depends(get_db
 
 @router.get("/catalog/models")
 def all_models(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return [model_view(db, m) for m in db.scalars(select(CatalogModel).order_by(CatalogModel.sort, CatalogModel.id))]
+    rules = services.current_rules(db)
+    return [model_view(db, m, rules) for m in db.scalars(select(CatalogModel).order_by(CatalogModel.sort, CatalogModel.id))]
 
 
 class ModelIn(BaseModel):

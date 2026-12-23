@@ -2,7 +2,7 @@
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
-                        create_engine)
+                        create_engine, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from . import settings
@@ -143,6 +143,9 @@ class CustomerAcceptance(Base):
 
 class Payment(Base):
     __tablename__ = "payments"
+    # Two open links for one order could both be paid, so the database allows only one.
+    __table_args__ = (Index("ux_payments_one_pending", "order_id", unique=True, sqlite_where=text("status = 'pending'"),
+                            postgresql_where=text("status = 'pending'")),)
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
     quote_id: Mapped[int] = mapped_column(ForeignKey("quotes.id"))
@@ -159,7 +162,7 @@ class PaymentEvent(Base):
     __tablename__ = "payment_events"
     id: Mapped[int] = mapped_column(primary_key=True)
     event_id: Mapped[str] = mapped_column(String(120), unique=True)
-    provider_ref: Mapped[str] = mapped_column(String(80))
+    provider_ref: Mapped[str] = mapped_column(String(80), index=True)
     status: Mapped[str] = mapped_column(String(20))
     result: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

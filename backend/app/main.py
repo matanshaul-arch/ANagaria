@@ -21,7 +21,21 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Wardrobe API", version="1.0", lifespan=lifespan)
+# The interactive API pages are a development tool, not something to publish.
+_docs = {} if settings.IS_DEV else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="Wardrobe API", version="1.0", lifespan=lifespan, **_docs)
+MAX_BODY_BYTES = 5_000_000  # the largest real request is a wall photo, up to 4 MB of text
+
+
+@app.middleware("http")
+async def body_limit(request: Request, call_next):
+    """Refuse a huge request before reading it into memory."""
+    length = request.headers.get("content-length")
+    if length is None and "transfer-encoding" in request.headers:
+        return JSONResponse({"code": "length_required", "message": "בקשה לא תקינה"}, status_code=411)
+    if length is not None and not (length.isascii() and length.isdigit() and int(length[:20]) <= MAX_BODY_BYTES):
+        return JSONResponse({"code": "too_large", "message": "הבקשה גדולה מדי"}, status_code=413)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -39,7 +53,7 @@ async def request_id(request: Request, call_next):
 
 # Added last so it is outermost: error responses from the middleware above also get CORS headers.
 app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_credentials=False,
-                   allow_methods=["GET", "POST", "PATCH", "PUT"], allow_headers=["Authorization", "Content-Type", "X-Guest-Token"])
+                   allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Guest-Token"])
 
 
 @app.exception_handler(HTTPException)

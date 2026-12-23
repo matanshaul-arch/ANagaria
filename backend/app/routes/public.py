@@ -76,8 +76,8 @@ def me(user: User = Depends(require_user)):
     return user_view(user)
 
 
-def model_view(db: Session, m: CatalogModel) -> dict:
-    ev = services.evaluate(db, {**m.template, "model_id": m.id})
+def model_view(db: Session, m: CatalogModel, rules: tuple | None = None) -> dict:
+    ev = services.evaluate(db, {**m.template, "model_id": m.id}, rules)
     return {"id": m.id, "category": m.category, "title": m.title, "description": m.description,
             "template": m.template, "fixed_price": m.fixed_price, "active": m.active, "price": ev["quote"]}
 
@@ -85,7 +85,8 @@ def model_view(db: Session, m: CatalogModel) -> dict:
 @router.get("/catalog/models")
 def catalog(db: Session = Depends(get_db)):
     models = db.scalars(select(CatalogModel).where(CatalogModel.active.is_(True)).order_by(CatalogModel.sort, CatalogModel.id))
-    return [model_view(db, m) for m in models]
+    rules = services.current_rules(db)
+    return [model_view(db, m, rules) for m in models]
 
 
 @router.get("/catalog/models/{model_id}")

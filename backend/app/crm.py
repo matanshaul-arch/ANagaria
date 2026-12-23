@@ -87,16 +87,19 @@ def customer_rows(db: Session, q: str | None = None, user_id: int | None = None)
                             | User.phone.ilike(pattern, escape="\\"))
     people = list(db.scalars(users))
 
-    profiles = {p.user_id: p for p in db.scalars(select(CustomerProfile))}
-    counts = dict(db.execute(select(Order.customer_id, func.count()).group_by(Order.customer_id)).all())
-    latest = select(Order.customer_id.label("c"), func.max(Order.id).label("m")).group_by(Order.customer_id).subquery()
+    def only(stmt, column):  # one card must not read every customer's data
+        return stmt if user_id is None else stmt.where(column == user_id)
+
+    profiles = {p.user_id: p for p in db.scalars(only(select(CustomerProfile), CustomerProfile.user_id))}
+    counts = dict(db.execute(only(select(Order.customer_id, func.count()), Order.customer_id).group_by(Order.customer_id)).all())
+    latest = only(select(Order.customer_id.label("c"), func.max(Order.id).label("m")), Order.customer_id).group_by(Order.customer_id).subquery()
     status = dict(db.execute(select(Order.customer_id, Order.status).join(latest, Order.id == latest.c.m)).all())
     open_tasks = select(CrmTask.customer_id, func.count(),
                         func.coalesce(func.sum(case((CrmTask.due_on < day, 1), else_=0)), 0),
                         func.coalesce(func.sum(case((CrmTask.due_on == day, 1), else_=0)), 0),
                         func.min(CrmTask.due_on)).where(CrmTask.done_at.is_(None)).group_by(CrmTask.customer_id)
-    tasks = {row[0]: row[1:] for row in db.execute(open_tasks).all()}
-    contact = dict(db.execute(select(CrmInteraction.customer_id, func.max(CrmInteraction.occurred_at))
+    tasks = {row[0]: row[1:] for row in db.execute(only(open_tasks, CrmTask.customer_id)).all()}
+    contact = dict(db.execute(only(select(CrmInteraction.customer_id, func.max(CrmInteraction.occurred_at)), CrmInteraction.customer_id)
                               .group_by(CrmInteraction.customer_id)).all())
 
     rows = []

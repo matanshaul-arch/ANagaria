@@ -12,15 +12,17 @@ from sqlalchemy import MetaData, inspect
 from .db import Base, engine
 
 
-# Tables added after baseline 0001. A legacy database is compared with the baseline only.
+# Tables and indexes added after baseline 0001. A legacy database is compared with the baseline only.
 LATER_TABLES = {"customer_profiles", "crm_notes", "crm_tasks", "crm_interactions"}
+LATER_INDEXES = {"ux_payments_one_pending", "ix_payment_events_provider_ref"}
 
 
 def baseline_metadata() -> MetaData:
     baseline = MetaData()
     for table in Base.metadata.sorted_tables:
         if table.name not in LATER_TABLES:
-            table.to_metadata(baseline)
+            copy = table.to_metadata(baseline)
+            copy.indexes = {index for index in copy.indexes if index.name not in LATER_INDEXES}
     return baseline
 
 

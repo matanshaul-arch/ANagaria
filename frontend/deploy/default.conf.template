@@ -4,6 +4,8 @@ server {
   index index.html;
   add_header X-Content-Type-Options nosniff;
   add_header Referrer-Policy same-origin;
+  # No other site may frame these pages. Limiting scripts too needs the inline import map moved or hashed first.
+  add_header Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
   location ~ \.mjs$ {
     default_type application/javascript;
     try_files $uri =404;
