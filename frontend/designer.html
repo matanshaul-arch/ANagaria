@@ -39,8 +39,9 @@
         </div>
         <button class="btn sm" type="button" id="doors-btn" style="background:var(--bg)"><span data-i18n="designer_js_0221"></span></button>
         <button class="btn sm lighting-toggle" type="button" id="lighting-btn" aria-pressed="false"><span data-i18n="html_0453"></span></button>
-        <button class="btn sm" type="button" id="room-btn" aria-pressed="true" style="background:var(--bg)"><span data-i18n="room_toggle"></span></button>
-        <button class="btn sm" type="button" id="backdrop-btn" aria-pressed="true" style="background:var(--bg)"><span data-i18n="backdrop_toggle"></span></button>
+        <button class="btn sm" type="button" id="explode-btn" aria-pressed="false" aria-controls="explode-panel" style="background:var(--bg)"><span data-i18n="explode_toggle"></span></button>
+        <label class="atmosphere"><span data-i18n="atmosphere_label"></span>
+          <select id="atmosphere"><option value="day" data-i18n="atmosphere_day"></option><option value="warm" data-i18n="atmosphere_warm"></option><option value="christmas" data-i18n="atmosphere_christmas"></option><option value="magic" data-i18n="atmosphere_magic"></option><option value="none" data-i18n="atmosphere_none"></option></select></label>
         <button class="btn sm" type="button" id="fit-btn" style="background:var(--bg)"><span data-i18n="html_0454"></span></button>
         <button class="btn sm" type="button" id="export-glb" style="background:var(--bg)"><span data-i18n="html_0455"></span></button>
         <button class="btn sm" type="button" id="export-usdz" style="background:var(--bg)"><span data-i18n="html_0456"></span></button>
@@ -58,6 +59,16 @@
         <label class="light-range"><span data-i18n="html_0479"></span> <input id="light-position" type="range" min="-100" max="100" value="0" step="10"><output id="light-position-value"><span data-i18n="designer_js_0237"></span></output></label>
         <label class="light-range"><span data-i18n="html_0480"></span> <input id="light-shadow" type="range" min="0" max="100" value="40" step="10"><output id="light-shadow-value">40%</output></label>
         <small><span data-i18n="html_0481"></span></small>
+      </div>
+      <div class="explode-panel" id="explode-panel" role="group" aria-label="" data-i18n-attrs="aria-label:explode_toggle" hidden>
+        <div class="explode-row">
+          <button class="btn sm" type="button" id="explode-prev"><span data-i18n="explode_prev"></span></button>
+          <strong id="explode-status" role="status"></strong>
+          <button class="btn sm" type="button" id="explode-next"><span data-i18n="explode_next"></span></button>
+        </div>
+        <label class="explode-row"><span data-i18n="explode_amount"></span>
+          <input id="explode-amount" type="range" min="0" max="100" value="100" step="5"><output id="explode-amount-value">100%</output></label>
+        <div class="explode-parts" id="explode-parts" role="group" aria-label="" data-i18n-attrs="aria-label:explode_parts"></div>
       </div>
       <details class="stage-extras"><summary><span data-i18n="html_0482"></span></summary>
         <button class="btn sm" type="button" id="samples-btn" aria-pressed="false"><span data-i18n="designer_js_0224"></span></button>

@@ -5,6 +5,7 @@ import { createChat } from "./chat.js?wall-photo=2";
 import { renderPrice, renderStep, STEPS } from "./panel.js";
 import { authModal, esc, LOGO, modal, money, elevationSVG, specRows, toast } from "./ui.js";
 import { Viewer } from "./viewer3d.js";
+import { countParts, STEPS as BUILD_STEPS, stepsOf } from "./explode.js";
 import { startRoomPlacement } from "./room-placement.js";
 import { announce, keepFocus } from "./a11y.js";
 import { cellWidth, hasRail } from "./geometry.js";
@@ -14,7 +15,8 @@ const $ = (sel) => document.querySelector(sel);
 const orderMode = auth.user?.role === "admin" && params.get("order") ? Number(params.get("order")) : null;
 
 let S = { view: null, options: null, step: Number(params.get("step")) || 1, visited: new Set([1]), selected: null,
-          mode: "wood", doorsOpen: true, lighting: false, samples: false, order: null, materials: {} };
+          mode: "wood", doorsOpen: true, lighting: false, samples: false, order: null, materials: {},
+          explode: { on: false, amount: 1, step: null, highlight: null } };
 // Undo / redo for this visit: version numbers, restored by the server from the design's own history.
 const past = [], future = [];
 let submitting = false;
@@ -94,13 +96,10 @@ async function start() {
     },
     onSampleSelect: () => { $("#sample-status").textContent = (he("designer_js_0182")); }
   });
-  if (localStorage.getItem("backdropStyle") === "magic") {
-    $("#room-btn").setAttribute("aria-pressed", "false");
-    viewer.setBackdropStyle("magic");
-  }
-  if (localStorage.getItem("backdrop") === "off") {
-    $("#backdrop-btn").setAttribute("aria-pressed", "false");
-    viewer.setBackdrop(false);
+  const mood = localStorage.getItem("atmosphere");
+  if ([...$("#atmosphere").options].some((option) => option.value === mood)) {
+    $("#atmosphere").value = mood;
+    viewer.setAtmosphere(mood);
   }
   viewer.setMaterials(options.materials);
   S = { ...S, options, view, visited, materials: Object.fromEntries(options.materials.map((m) => [m.code, m.name])) };
@@ -258,6 +257,13 @@ function draw() {
   if (!S.samples) $("#sample-status").textContent = "";
   viewer.update(view.data, S.options.constraints, { selected: S.selected, mode: S.mode, doorsOpen: S.doorsOpen, lighting: S.lighting, samples: S.samples,
     badCells: view.issues.filter((i) => i.cell != null).map((i) => [i.wall, i.cell]) });
+  if (S.explode.on) {
+    // An edit can remove the step on show, for example the last drawer.
+    if (S.explode.step !== null && !stepsOf(viewer.parts.map((part) => part.kind)).includes(S.explode.step))
+      S = { ...S, explode: { ...S.explode, step: null, highlight: null } };
+    viewer.setExplode(S.explode, true);  // a rebuilt model starts whole
+  }
+  renderExplode();
   chat.refresh();
 }
 
@@ -402,22 +408,62 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("#doors-btn").addEventListener("click", () => { S = { ...S, doorsOpen: !S.doorsOpen }; viewer.setDoors(S.doorsOpen); render(); });
-$("#room-btn").addEventListener("click", (e) => {
-  const room = e.currentTarget.getAttribute("aria-pressed") !== "true";
-  e.currentTarget.setAttribute("aria-pressed", String(room));
-  localStorage.setItem("backdropStyle", room ? "room" : "magic");
-  viewer.setBackdropStyle(room ? "room" : "magic");
+$("#atmosphere").addEventListener("change", (e) => {
+  localStorage.setItem("atmosphere", e.target.value);
+  viewer.setAtmosphere(e.target.value);
 });
-$("#backdrop-btn").addEventListener("click", (e) => {
-  const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
-  e.currentTarget.setAttribute("aria-pressed", String(on));
-  localStorage.setItem("backdrop", on ? "on" : "off");
-  viewer.setBackdrop(on);
+
+// ---------- exploded view ----------
+
+function setExplode(patch, instant = false) {
+  const before = S.explode;
+  S = { ...S, explode: { ...before, ...patch } };
+  const opening = S.explode.on && !before.on;
+  renderExplode();  // first, so the free area is measured with the controls in place
+  const stage = $(".stage").getBoundingClientRect();
+  const covered = opening ? { top: $(".stage .tools").getBoundingClientRect().bottom - stage.top,
+    bottom: stage.bottom - $("#explode-panel").getBoundingClientRect().top } : null;
+  viewer.setExplode({ ...S.explode, reframe: opening, covered }, instant);
+  // Sample clothes are left out of the view while the wardrobe is in parts.
+  if (S.samples && before.on !== S.explode.on) render();
+}
+function renderExplode() {
+  const { on, amount, step, highlight } = S.explode;
+  $("#explode-btn").setAttribute("aria-pressed", String(on));
+  $("#explode-panel").hidden = !on;
+  $(".stage").classList.toggle("exploded", on);
+  $("#lighting-panel").hidden = !S.lighting || on;
+  if (!on) return;
+  const kinds = viewer.parts.map((part) => part.kind), steps = stepsOf(kinds), at = steps.indexOf(step);
+  $("#explode-status").textContent = at < 0 ? he("explode_all")
+    : `${he("explode_step")} ${at + 1} ${he("explode_of")} ${steps.length}: ${he(`explode_step_${BUILD_STEPS[step]}`)}`;
+  // Not "disabled": a disabled button would drop keyboard focus in the middle of the steps.
+  $("#explode-prev").setAttribute("aria-disabled", String(at < 0));
+  $("#explode-next").setAttribute("aria-disabled", String(at === steps.length - 1));
+  $("#explode-amount").value = Math.round(amount * 100);
+  $("#explode-amount-value").textContent = `${Math.round(amount * 100)}%`;
+  const focused = document.activeElement?.dataset?.part;
+  $("#explode-parts").innerHTML = countParts(kinds).filter((row) => at < 0 || row.step === step)
+    .map(({ kind, count }) => `<button type="button" class="chip" data-part="${kind}" aria-pressed="${kind === highlight}">${he(`part_${kind}`)} ×${count}</button>`).join("");
+  if (focused) $(`#explode-parts [data-part="${focused}"]`)?.focus();
+}
+$("#explode-btn").addEventListener("click", () => setExplode({ on: !S.explode.on, amount: 1, step: null, highlight: null }));
+$("#explode-amount").addEventListener("input", (e) => setExplode({ amount: Number(e.target.value) / 100 }, true));
+for (const [id, move] of [["prev", -1], ["next", 1]]) {
+  $(`#explode-${id}`).addEventListener("click", (e) => {
+    if (e.currentTarget.getAttribute("aria-disabled") === "true") return;
+    const steps = stepsOf(viewer.parts.map((part) => part.kind)), at = steps.indexOf(S.explode.step) + move;
+    setExplode({ step: at < 0 ? null : steps[at], highlight: null });
+  });
+}
+$("#explode-parts").addEventListener("click", (e) => {
+  const kind = e.target.closest("[data-part]")?.dataset.part;
+  if (kind) setExplode({ highlight: S.explode.highlight === kind ? null : kind });
 });
 $("#lighting-btn").addEventListener("click", () => {
   S = { ...S, lighting: !S.lighting };
   $("#lighting-btn").setAttribute("aria-pressed", String(S.lighting));
-  $("#lighting-panel").hidden = !S.lighting;
+  $("#lighting-panel").hidden = !S.lighting || S.explode.on;
   viewer.setLighting(S.lighting);
 });
 function updateLampStyle() {
@@ -529,6 +575,7 @@ $("#ar-start").addEventListener("click", async () => {
 });
 
 $("#assembly-start").addEventListener("click", () => {
+  if (S.explode.on) setExplode({ on: false }, true);
   const skip = $("#assembly-skip"), status = $("#assembly-status");
   const playing = viewer.playAssembly(() => {
     skip.hidden = true;

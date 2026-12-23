@@ -41,7 +41,7 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 
 .stage { flex: 1; position: relative; background: var(--stage); min-width: 0; }
 .stage canvas { display: block; }
-#backdrop-btn[aria-pressed="true"], #room-btn[aria-pressed="true"] { border-color: var(--gr); font-weight: 700; }
+#explode-btn[aria-pressed="true"] { border-color: var(--gr); font-weight: 700; }
 .stage .tools { position: absolute; top: 14px; inset-inline-start: 14px; display: flex; gap: 10px; z-index: 2; flex-wrap: wrap; }
 .lighting-toggle { background: var(--bg); }
 .lighting-toggle[aria-pressed="true"] { background: #624017; border-color: #a77a39; color: #fff4d8; }
@@ -132,6 +132,27 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
   .chat .chat-head [data-collapse] { display: none; }
 }
 #assembly-skip[hidden] { display: none; }
+
+.atmosphere { display: inline-flex; align-items: center; gap: 6px; padding-inline-start: 12px; border: 1px solid var(--ink); border-radius: var(--r-btn);
+  background: var(--bg); font-size: 14px; }
+.atmosphere select { min-height: 42px; padding: 0 8px; border: 0; border-radius: var(--r-btn); background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; }
+.explode-panel { position: absolute; z-index: 3; bottom: 40px; inset-inline: 14px; margin-inline: auto; max-width: 560px; display: grid; gap: 8px;
+  padding: 10px 14px; border: 1px solid var(--ln); border-radius: 14px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.explode-panel[hidden] { display: none; }
+.explode-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.explode-row strong { text-align: center; }
+.explode-row input { flex: 1; min-width: 0; min-height: 28px; accent-color: var(--gr); }
+.explode-parts { display: flex; flex-wrap: wrap; gap: 6px; }
+.explode-parts .chip { min-height: 44px; padding: 0 12px; font-size: 14px; }
+.explode-parts .chip[aria-pressed="true"] { background: var(--gr); border-color: var(--gr); color: var(--on); }
+.stage.exploded .stage-extras { display: none; }
+@media (max-width: 760px) {
+  /* A small stage: while the wardrobe is in parts, keep only the controls that matter for it. */
+  .stage.exploded .tools > :not(#explode-btn, #fit-btn, .seg), .stage.exploded .hint { display: none; }
+  .explode-panel { bottom: 58px; inset-inline: 8px; padding: 8px 10px; gap: 4px; }
+  .explode-parts { flex-wrap: nowrap; overflow-x: auto; }
+  .explode-parts .chip { flex: none; }
+}
 
 #share-preview { width: min(92vw, 850px); max-height: 92vh; overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--ln); border-radius: 16px; padding: 20px; }
 #share-preview::backdrop { background: #101827aa; }
