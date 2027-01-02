@@ -18,6 +18,11 @@ cd ../frontend
 python -m http.server 5173          # open http://localhost:5173 (use "localhost", not 127.0.0.1: the sandbox payment redirects there)
 ```
 
+The database schema is managed by Alembic (`backend/migrations`). The backend upgrades it at startup, including a
+database from before migrations, after checking that its existing tables match. After changing a model in
+`app/db.py`, create a migration from `backend/`: `python -m alembic revision --autogenerate --rev-id 0002 -m "..."`,
+and review it. Back up a real database before upgrading.
+
 Noa (the AI agent) needs Claude credentials on the backend: `ant auth login`, or set `ANTHROPIC_API_KEY`.
 
 For a local wall-photo walkthrough without Claude, start the backend with `WALL_PHOTO_DEMO=true` in development. The photo endpoint then returns a clearly labelled fixed example. The flag is ignored outside development.
