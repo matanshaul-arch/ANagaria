@@ -45,3 +45,12 @@ body.part-page main > h1, body.part-page #tabs { display: none; }
 @keyframes sparkle { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sparkle { display: none; } }
 html.a11y-calm .sparkle { display: none; }
+
+/* Sheet layout for the carpenter (task 14). */
+.nest-panel { margin-top: 16px; }
+.nest-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.nest-form label { display: grid; gap: 4px; }
+.nest-form input[type="number"] { width: 125px; min-height: 44px; padding: 6px; border: 1px solid var(--ln); border-radius: 8px; font: inherit; }
+.nest-form .nest-check { display: flex; align-items: center; min-height: 44px; }
+.nest-sheet { margin-top: 20px; border-top: 1px solid var(--ln); padding-top: 12px; }
+.nest-diagram { display: block; width: 100%; max-width: 800px; height: auto; margin: 12px 0; }

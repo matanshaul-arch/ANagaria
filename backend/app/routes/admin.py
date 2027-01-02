@@ -1,12 +1,12 @@
 """Business administration (D14): orders/review, customers, catalog, materials, price lists, dimension limits."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import cutlist, domain, workflow
+from .. import cutlist, domain, nesting, workflow
 from ..db import CatalogModel, Configuration, Material, Order, RuleSet, User, audit, get_db
 from ..rules import DEFAULTS, active_rules
 from ..security import error, require_admin
@@ -65,6 +65,24 @@ def order_cutlist(order_id: int, admin: User = Depends(require_admin), db: Sessi
             "material": cfg.material, **cutlist.build(cfg, rule.data),
             # For the 3D view of one scanned board (task 34). The design and the rules only: no customer details.
             "design": cfg.model_dump(), "constraints": rule.data}
+
+
+@router.get("/orders/{order_id}/nesting")
+def order_nesting(order_id: int, length: int = Query(2440, ge=100, le=10000), width: int = Query(1220, ge=100, le=10000),
+                  kerf: int = Query(3, ge=0, le=20), allow_rotation: bool = False,
+                  admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """The boards of the approved cut list laid out on raw sheets (task 14)."""
+    listing = order_cutlist(order_id, admin, db)
+    if not listing["available"]:
+        raise error(409, "cutlist_unavailable", "רשימת החיתוך לא זמינה: חסרים כללים במגבלות המידות")
+    rows = [{"part": b["label"], "material": b["material"], "thickness_mm": b["thickness"],
+             "length_mm": b["length"], "width_mm": b["width"], "quantity": b["qty"]} for b in listing["boards"]]
+    try:
+        result = nesting.optimize(rows, length, width, kerf, allow_rotation)
+    except ValueError as exc:
+        raise error(422, "invalid_nesting", str(exc)) from exc
+    return {**result, "order_id": order_id, "version": listing["version"],
+            "constraints_version": listing["constraints_version"]}
 
 
 @router.get("/customers")

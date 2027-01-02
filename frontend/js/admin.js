@@ -1,5 +1,6 @@
 // Carpenter / admin: order inbox and professional review, customers, catalog, materials, price list, dimension limits.
 import { api, auth } from "./api.js";
+import { setupNesting } from "./nesting.js";
 import { inRange, orderDate } from "./order-dates.js";
 import { codeForm, partView, stickersView } from "./parts-view.js";
 import { authModal, elevationSVG, esc, footer, header, LABELS, materialNames, money, priceLines, specRows, specTable, toast } from "./ui.js";
@@ -105,7 +106,10 @@ async function cutlistView(id) {
       ${r.hardware.map((h) => `<tr><td>${esc(h.label)}</td><td>${mm(h.length)}</td><td><strong>${h.qty}</strong></td></tr>`).join("")}
     </table>
     <ul class="small" style="margin-top:16px">${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+    <div id="nesting"></div>
     <div id="by-code" class="no-print"></div>`;
+  setupNesting(view.querySelector("#nesting"), r.order_id,
+    { ...names, ...Object.fromEntries(r.boards.map((b) => [b.material, b.material_label || names[b.material]])) });
   view.querySelector("[data-print]").addEventListener("click", () => print());
   codeForm(view.querySelector("#by-code"), r);
 }
