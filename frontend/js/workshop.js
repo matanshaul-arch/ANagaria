@@ -1,11 +1,12 @@
 // Task 35: the order's status as a small enchanted workshop instead of a status line.
 // One drawing per status the server really has; no invented production steps or dates. Original artwork drawn in code.
+import { HE } from "./strings.he.js";
 
 const SCENES = {
-  SUBMITTED: { caption: "בבדיקת הנגר", alt: "שרטוט ארון על שולחן העבודה, והנגר בוחן אותו בזכוכית מגדלת." },
-  REVISION_PENDING_CUSTOMER: { caption: "ממתין לאישורכם", alt: "שרטוט ארון עם תיקונים מוזהבים, ולידו עט נוצה. התיקונים מחכים לאישורכם." },
-  PAYMENT_PENDING: { caption: "מחכה לתשלום", alt: "שרטוט ארון מאושר עם חותם שעווה אדום, ולידו שקיק מטבעות." },
-  PAID: { caption: "שולם, עבר לייצור", alt: "שרטוט ארון עם חותמת זהב שעליה כתוב שולם." },
+  SUBMITTED: { caption: HE.account2, alt: HE.workshop1 },
+  REVISION_PENDING_CUSTOMER: { caption: HE.account3, alt: HE.workshop2 },
+  PAYMENT_PENDING: { caption: HE.workshop3, alt: HE.workshop4 },
+  PAID: { caption: HE.workshop5, alt: HE.workshop6 },
 };
 
 const candle = (x, y, i) => `<g class="ws-candle" style="animation-delay:${-i * 0.7}s">
@@ -43,7 +44,7 @@ const PROPS = {
     <g fill="#e2b84a" stroke="#8a6a1c" stroke-width="1.5"><ellipse cx="318" cy="187" rx="11" ry="5"/><ellipse cx="318" cy="180" rx="11" ry="5"/><ellipse cx="338" cy="188" rx="11" ry="5"/></g>`,
   PAID: `<g class="ws-stamp"><g transform="rotate(-12 180 146)"><circle cx="180" cy="146" r="33" fill="#f6d980" fill-opacity=".92" stroke="#9a6f14" stroke-width="3"/>
       <circle cx="180" cy="146" r="26" fill="none" stroke="#9a6f14" stroke-width="1.5" stroke-dasharray="3 3"/>
-      <text x="180" y="153" text-anchor="middle" direction="rtl" font-size="21" font-weight="700" fill="#5c3f07">שולם</text></g></g>
+      <text x="180" y="153" text-anchor="middle" direction="rtl" font-size="21" font-weight="700" fill="#5c3f07">${HE.workshop7}</text></g></g>
     <g><path d="M284 188h44v-9h-44zM294 179h24l-6-14v-16q10-6 6-16h-24q-4 10 6 16v16z" fill="#8a5a34" stroke="#5d3a1f"/></g>`,
 };
 
@@ -60,7 +61,7 @@ export function workshop(status) {
       ${PARCHMENT}${PROPS[status]}
       <g class="ws-magic">${[[104, 82], [258, 98], [236, 78], [96, 180]].map(([x, y], i) => spark(x, y, i)).join("")}</g></svg>
     <figcaption><strong>${scene.caption}</strong>
-      <button type="button" class="chip soft" data-magic aria-pressed="${on}"><span aria-hidden="true">✦</span> קסם</button></figcaption>
+      <button type="button" class="chip soft" data-magic aria-pressed="${on}"><span aria-hidden="true">✦</span> ${HE.voiceCommands76}</button></figcaption>
   </figure>`;
 }
 

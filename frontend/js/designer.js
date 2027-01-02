@@ -22,6 +22,7 @@ import { Viewer } from "./viewer3d.js";
 import { MagicShow } from "./magic-show.js";
 import { parseCommand } from "./voice-commands.js";
 import { setupHandPanel } from "./hand-panel.js";
+import { HE } from "./strings.he.js";
 
 const params = new URLSearchParams(location.search);
 const $ = (sel) => document.querySelector(sel);
@@ -52,7 +53,7 @@ function change(op, args) {
   queue = queue.then(async () => {
     // The args were computed from what was on screen. If someone else's change arrived since, sending them
     // with the new version number would overwrite it without a conflict.
-    if (seen !== remoteRev) { toast("העיצוב השתנה בינתיים, נסו שוב"); return render(); }
+    if (seen !== remoteRev) { toast(HE.designer1); return render(); }
     try {
       const view = await api(`/configurations/${S.view.id}`, { method: "PATCH", configId: S.view.id,
         body: { expected_version: S.view.version, op, args } });
@@ -85,7 +86,7 @@ function leaveForPast() {
 function changeMany(ops) {
   const seen = remoteRev;
   const done = queue.then(async () => {
-    if (seen !== remoteRev) { toast("העיצוב השתנה בינתיים, נסו שוב"); render(); return "conflict"; }
+    if (seen !== remoteRev) { toast(HE.designer1); render(); return "conflict"; }
     try {
       for (const [op, args] of ops) {
         const view = await api(`/configurations/${S.view.id}`, { method: "PATCH", configId: S.view.id,
@@ -114,7 +115,7 @@ async function reload() {
     // Replacing a half-typed field makes the browser fire "change", which would send the old value over theirs.
     const field = document.activeElement;
     if (view.version !== S.view.version && field?.matches("[data-dim]") && field.value !== field.defaultValue) {
-      toast("העיצוב השתנה בינתיים, הקלידו שוב");
+      toast(HE.designer2);
     }
     refreshing = true;
     try { set({ view, selected }); } finally { refreshing = false; }
@@ -158,8 +159,8 @@ async function start() {
     materials: () => S.options.materials, constraints: () => S.options.constraints,
     applyPhoto: async ({ width_cm, height_cm, depth_cm, material }) => {  // only after the customer confirmed (task 6)
       if (!(await change("set_dimensions", { width: Math.round(width_cm * 10), height: Math.round(height_cm * 10),
-        depth: Math.round(depth_cm * 10), wall: 0 }))) throw new Error("עדכון המידות נכשל.");
-      if (material && !(await change("set_appearance", { material }))) throw new Error("המידות עודכנו אך עדכון החומר נכשל.");
+        depth: Math.round(depth_cm * 10), wall: 0 }))) throw new Error(HE.designer3);
+      if (material && !(await change("set_appearance", { material }))) throw new Error(HE.designer4);
     },
     selected: () => S.selected, suggestions, command, blocked: () => timeMachine.busy(),
     onFocus: (cell) => {
@@ -189,8 +190,8 @@ async function previewDoors() {
     await queue;
     const comparison = await api(`/configurations/${S.view.id}/compare`, { method: "POST", configId: S.view.id,
       body: { alternatives: [
-        { label: "דלתות הזזה", op: "set_appearance", args: { doors: "sliding" } },
-        { label: "ללא דלתות", op: "set_appearance", args: { doors: "none" } },
+        { label: HE.designer5, op: "set_appearance", args: { doors: "sliding" } },
+        { label: HE.designer6, op: "set_appearance", args: { doors: "none" } },
       ] } });
     await showComparison(comparison);
   } catch (err) { toast(err.message); } finally { previewing = false; }
@@ -208,13 +209,13 @@ async function showComparison(comparison) {
       ${Array.from({ length: o.data.walls.reduce((n, w) => n + w.cells.length, 0) }, () => "<i></i>").join("")}</div>`;
     return `<article class="compare-card"><h3>${esc(o.label)}</h3>
       <div class="compare-image" style="--wood:${esc(wood)}">${elevationSVG(o.data, { width: 300 })}${panels}</div>
-      <p class="price">${o.quote.available ? esc(money(o.quote.total, o.quote.currency)) : "מחיר לא זמין"}</p>
+      <p class="price">${o.quote.available ? esc(money(o.quote.total, o.quote.currency)) : HE.designer7}</p>
       <dl>${specRows(o.data, S.materials).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>
       ${o.issues.length ? `<p class="alert">${esc(o.issues.map(x => x.message).join(" · "))}</p>` : ""}
-      <button class="btn primary" data-choice="${i}" aria-label="בחירת חלופה: ${esc(o.label)}" ${o.issues.length ? "disabled" : ""}>בחירת חלופה</button></article>`;
+      <button class="btn primary" data-choice="${i}" aria-label="${HE.designer8} ${esc(o.label)}" ${o.issues.length ? "disabled" : ""}>${HE.designer9}</button></article>`;
   }).join("");
-  const choice = await modal(`<div class="compare-head"><h2>השוואת עיצובים</h2><button class="btn sm" data-cancel>ביטול</button></div><p>העיצוב הנוכחי יישאר כפי שהוא עד לבחירה.</p>
-    <p>${priced ? `הפרש מחיר: ${esc(money(diff, a.quote.currency))}` : "לא ניתן לחשב הפרש מחיר כרגע"}</p>
+  const choice = await modal(`<div class="compare-head"><h2>${HE.designer12}</h2><button class="btn sm" data-cancel>${HE.designer13}</button></div><p>${HE.designer14}</p>
+    <p>${priced ? `${HE.designer10} ${esc(money(diff, a.quote.currency))}` : HE.designer11}</p>
     <div class="compare-grid">${cards}</div>`, (el, close) => {
     el.classList.add("compare-modal");
     el.querySelector("[data-cancel]").onclick = () => close(null);
@@ -226,7 +227,7 @@ async function showComparison(comparison) {
       const view = await api(`/configurations/${S.view.id}`, { method: "PATCH", configId: S.view.id,
         body: { expected_version: comparison.version, expected_total: choice.quote.total, op: choice.op, args: choice.args } });
       set({ view });
-      toast("החלופה שנבחרה הוחלה על העיצוב");
+      toast(HE.designer15);
     } catch (err) { toast(err.message); await reload(); }
   });
   await queue;
@@ -256,12 +257,12 @@ function restoreFocus(key) {
 let lastTotal;
 function announcePrice(quote) {
   const total = quote.available ? quote.total : null;
-  if (lastTotal !== undefined && total !== lastTotal) announce(total == null ? "אין מחיר לעיצוב הזה" : `המחיר עודכן: ${money(total, quote.currency)}`);
+  if (lastTotal !== undefined && total !== lastTotal) announce(total == null ? HE.designer16 : `${HE.designer17} ${money(total, quote.currency)}`);
   lastTotal = total;
 }
 
 function describe(view) {
-  const issues = view.issues.length ? `<p><strong>${view.issues.length} בעיות לתיקון:</strong> ${view.issues.map((i) => esc(i.message)).join(" · ")}</p>` : "";
+  const issues = view.issues.length ? `<p><strong>${view.issues.length} ${HE.designer18}</strong> ${view.issues.map((i) => esc(i.message)).join(" · ")}</p>` : "";
   $("#describe-body").innerHTML = specTable(specRows(view.data, S.materials)) + issues;
 }
 
@@ -280,12 +281,12 @@ function render() {
     return `<button type="button" data-step="${n}" ${n === step ? 'aria-current="step"' : ""} ${S.visited.has(n) ? "" : "disabled"}>
       <span class="n">${done ? "✓" : n}</span>${name}</button>`;
   }).join("");
-  $("#save-state").textContent = orderMode ? `מצב נגר · הזמנה ${orderMode}` : view.locked ? "נשלח לבדיקה" : view.saved ? "נשמר באזור האישי" : "טיוטה, לא שמורה";
-  $("#head-actions").innerHTML = orderMode ? `<a class="btn sm" href="admin.html?order=${orderMode}">חזרה להזמנה</a>`
-    : partner ? `<span class="badge">מעצבים ביחד, כאורחים</span>`
-    : view.locked ? `<a class="btn sm" href="account.html">לאזור האישי</a>` : `<button class="btn sm" data-act="save">שמירה</button>`;
-  if (!orderMode && !partner) $("#head-actions").insertAdjacentHTML("beforeend", ` <button class="btn sm" data-act="share">שיתוף</button>` +
-    (view.locked ? "" : ` <button class="btn sm" data-act="together">מעצבים ביחד</button>`));
+  $("#save-state").textContent = orderMode ? `${HE.designer19} ${orderMode}` : view.locked ? HE.designer20 : view.saved ? HE.designer21 : HE.designer22;
+  $("#head-actions").innerHTML = orderMode ? `<a class="btn sm" href="admin.html?order=${orderMode}">${HE.admin27}</a>`
+    : partner ? `<span class="badge">${HE.designer23}</span>`
+    : view.locked ? `<a class="btn sm" href="account.html">${HE.designer24}</a>` : `<button class="btn sm" data-act="save">${HE.admin53}</button>`;
+  if (!orderMode && !partner) $("#head-actions").insertAdjacentHTML("beforeend", ` <button class="btn sm" data-act="share">${HE.designer25}</button>` +
+    (view.locked ? "" : ` <button class="btn sm" data-act="together">${HE.designer26}</button>`));
 
   const quote = view.quote;
   // The picture first: the panel's buttons say what is open in it.
@@ -299,12 +300,12 @@ function render() {
   if (partner) $("#panel").querySelectorAll('[data-act="submit"], [data-act="catalog-save"], [data-act="pack-open"]').forEach((el) => el.remove());  // packing is the owner's
   if (partner) $("#time-btn").hidden = true;  // and so is the history
   $("#price").innerHTML = renderPrice(quote, step);
-  $("#issues").innerHTML = view.issues.map((iss, i) => `<div class="issue-card"><p><strong>לא ניתן לייצר כך:</strong> ${esc(iss.message)}</p>
+  $("#issues").innerHTML = view.issues.map((iss, i) => `<div class="issue-card"><p><strong>${HE.designer27}</strong> ${esc(iss.message)}</p>
       ${iss.fix && !locked ? `<button class="btn primary sm" data-fix="${i}">${esc(iss.fix.label)}</button>` : ""}</div>`).join("");
   document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
-  $("#doors-btn").textContent = S.doorsOpen ? "סגירת דלתות" : "פתיחת דלתות";
+  $("#doors-btn").textContent = S.doorsOpen ? HE.designer28 : HE.designer29;
   $("#walk-btn").hidden = view.data.category !== "walkin";
-  $("#clothes-btn").textContent = S.clothes ? "הסתרת בגדים" : "הצגת בגדים";
+  $("#clothes-btn").textContent = S.clothes ? HE.designer30 : HE.designer31;
   const lines = S.mode === "lines";  // the line drawing has no lighting, so the switch rests there
   $("#light-btn").disabled = lines;
   $("#day-bar").hidden = lines;
@@ -339,13 +340,13 @@ function onTouch(result) {
 
 /** Somebody found the cat. Only this visit remembers it. */
 function onCat(what) {
-  if (what === "asleep") return announce("החתול חזר לישון");
-  if (catFound) return announce("החתול פקח עין");
+  if (what === "asleep") return announce(HE.designer32);
+  if (catFound) return announce(HE.designer33);
   catFound = true;
-  toast("מצאתם את החתול! הוא פקח עין", 4000);  // read aloud too
+  toast(HE.designer34, 4000);  // read aloud too
 }
 
-const goStep = (n) => { set({ step: n, visited: new Set([...S.visited, n]) }); announce(`שלב ${n} מתוך 4: ${STEPS[n - 1]}`); };
+const goStep = (n) => { set({ step: n, visited: new Set([...S.visited, n]) }); announce(`${HE.designer35} ${n} ${HE.designer36} ${STEPS[n - 1]}`); };
 
 // Task 24: "pack my wardrobe". The server suggests; the design changes only when the customer accepts.
 const focusPack = () => ($("#pack-title") || $('[data-act="pack-open"]'))?.focus();
@@ -364,9 +365,9 @@ async function openPack() {
     if (S.step !== 2) return;  // the customer has moved on
     pack = { plan, version: plan.version, state: "offer" };
     set({ selected: null, clothes: true, doorsOpen: true, mode: "wood" });
-    if (!pack) return toast("העיצוב השתנה בינתיים. אפשר לבקש הצעה חדשה");
+    if (!pack) return toast(HE.designer37);
     if (!$(".modal-back")) focusPack();
-    announce(`הצעה, עוד לא הוחלה. ${verdict(plan)}`);
+    announce(`${HE.designer38} ${verdict(plan)}`);
   } catch (err) {
     toast(err.message);
     if (err.status === 409) await reload();
@@ -387,7 +388,7 @@ function changeCells(mine, cells, next) {
   render();
   const job = queue.then(async () => {
     if (pack !== mine) {  // an edit that was already waiting came first
-      toast("העיצוב השתנה בינתיים. אפשר לבקש הצעה חדשה");
+      toast(HE.designer37);
       return false;
     }
     const { id, version } = S.view;
@@ -425,13 +426,13 @@ async function applyPack() {
   if (!(await changeCells(mine, cells, { plan: mine.plan, state: "applied", undo }))) return;
   focusPack();
   if (spark) viewer.packIn();
-  toast(mine.plan.fit === "partial" ? `הארון סודר. נשארו בחוץ: ${listItems(mine.plan.left)}` : "הארון סודר, ולכל פריט יש מקום");
+  toast(mine.plan.fit === "partial" ? `${HE.designer39} ${listItems(mine.plan.left)}` : HE.designer40);
 }
 
 async function undoPack() {
   if (pack?.state !== "applied" || !(await changeCells(pack, pack.undo, null))) return;
   $('[data-act="pack-open"]')?.focus();
-  toast("החלוקה הקודמת חזרה");
+  toast(HE.designer41);
 }
 
 async function ensureUser(reason) {
@@ -444,15 +445,15 @@ async function shareDesign() {
     const result = await api(`/configurations/${S.view.id}/share`, { method: "POST", configId: S.view.id });
     const url = new URL("share.html", location.href);
     url.hash = result.token;
-    await modal(`<h2>שיתוף לצפייה בלבד</h2><p>כל מי שיש לו את הקישור יוכל לצפות בגרסה הזו עד ${esc(new Date(result.expires * 1000).toLocaleDateString("he-IL"))}.</p>
-      <label for="share-link">קישור שיתוף</label><input id="share-link" dir="ltr" readonly>
-      <div><button class="btn primary" data-copy>העתקת קישור</button> <button class="btn" data-close>סגירה</button></div>`, (el, close) => {
+    await modal(`<h2>${HE.designer42}</h2><p>${HE.designer43} ${esc(new Date(result.expires * 1000).toLocaleDateString("he-IL"))}.</p>
+      <label for="share-link">${HE.designer44}</label><input id="share-link" dir="ltr" readonly>
+      <div><button class="btn primary" data-copy>${HE.designer45}</button> <button class="btn" data-close>${HE.designer46}</button></div>`, (el, close) => {
       const input = el.querySelector("#share-link");
       input.value = url.href;
       el.querySelector("[data-close]").onclick = () => close(null);
       el.querySelector("[data-copy]").onclick = async () => {
-        try { await navigator.clipboard.writeText(input.value); toast("הקישור הועתק"); }
-        catch { input.focus(); input.select(); toast("אפשר להעתיק את הקישור ידנית"); }
+        try { await navigator.clipboard.writeText(input.value); toast(HE.designer47); }
+        catch { input.focus(); input.select(); toast(HE.designer48); }
       };
     });
   } catch (err) { toast(err.message); }
@@ -464,7 +465,7 @@ async function save() {
   try {
     set({ view: await api(`/configurations/${S.view.id}/save`, { method: "POST", configId: S.view.id }) });
     guest.drop(S.view.id);
-    toast("העיצוב נשמר באזור האישי");
+    toast(HE.designer49);
   } catch (err) { toast(err.message); }
 }
 
@@ -472,7 +473,7 @@ async function submit() {
   const seen = remoteRev;
   if (!(await ensureUser("submit"))) return;
   await queue;
-  if (seen !== remoteRev) return toast("העיצוב השתנה בינתיים. בדקו אותו ושלחו שוב.");
+  if (seen !== remoteRev) return toast(HE.designer50);
   try {
     const order = await api(`/configurations/${S.view.id}/submit`, { method: "POST", configId: S.view.id,
       body: { expected_version: S.view.version } });
@@ -495,11 +496,11 @@ async function revise() {
 
 async function saveToCatalog() {
   await queue;
-  const result = await modal(`<h2>שמירה כדגם בקטלוג</h2><form>
-      <div class="field"><label for="m-title">שם הדגם</label><input id="m-title" name="title" required minlength="2"></div>
-      <div class="field"><label for="m-desc">תיאור</label><textarea id="m-desc" name="description" rows="2"></textarea></div>
-      <div class="field"><label for="m-price">מחיר קבוע (ריק = מחיר מחושב)</label><input id="m-price" name="price" type="number" min="0" dir="ltr"></div>
-      <div style="display:flex;gap:10px"><button class="btn primary">שמירה</button><button class="btn" type="button" data-cancel>ביטול</button></div></form>`,
+  const result = await modal(`<h2>${HE.admin55}</h2><form>
+      <div class="field"><label for="m-title">${HE.designer51}</label><input id="m-title" name="title" required minlength="2"></div>
+      <div class="field"><label for="m-desc">${HE.designer52}</label><textarea id="m-desc" name="description" rows="2"></textarea></div>
+      <div class="field"><label for="m-price">${HE.designer53} = ${HE.designer54}</label><input id="m-price" name="price" type="number" min="0" dir="ltr"></div>
+      <div style="display:flex;gap:10px"><button class="btn primary">${HE.admin53}</button><button class="btn" type="button" data-cancel>${HE.designer13}</button></div></form>`,
   (el, close) => {
     el.querySelector("[data-cancel]").onclick = () => close(null);
     el.querySelector("form").onsubmit = (e) => { e.preventDefault(); close(Object.fromEntries(new FormData(e.target))); };
@@ -508,7 +509,7 @@ async function saveToCatalog() {
   try {
     await api("/admin/catalog/models", { method: "POST", body: { config_id: S.view.id, title: result.title,
       description: result.description, fixed_price: result.price === "" ? null : Number(result.price) } });
-    toast("הדגם נוסף לקטלוג");
+    toast(HE.designer55);
   } catch (err) { toast(err.message); }
 }
 
@@ -602,12 +603,12 @@ let beforeShow = null;  // what the show changes and puts back
 const showCaption = (text) => { const el = $("#magic-caption"); el.textContent = text; el.hidden = !text; };
 
 function endShow(finished) {
-  $("#show-btn").textContent = "✨ מופע קסם";
+  $("#show-btn").textContent = HE.designer56;
   if (finished) viewer.fit();  // a stopped show leaves the camera where the customer is steering it
   set({ hour: beforeShow.hour, sky: beforeShow.sky, mode: beforeShow.mode });
   setDoorsOpen(beforeShow.doorsOpen);
   if (beforeShow.version === S.view.version) { viewer.restore(beforeShow.open); render(); }  // also doors and drawers moved one by one
-  announce(finished ? "המופע הסתיים" : "המופע נעצר");
+  announce(finished ? HE.designer57 : HE.designer58);
 }
 
 function startShow() {
@@ -619,10 +620,10 @@ function startShow() {
   dropOffer();
   beforeShow = { hour: S.hour, sky: S.sky, mode: S.mode, doorsOpen: S.doorsOpen, open: viewer.open, version: S.view.version };
   if (!show.play()) return false;
-  $("#show-btn").textContent = "עצירת המופע";
+  $("#show-btn").textContent = HE.designer59;
   return true;
 }
-const CALM_REPLY = "האנימציות כבויות, אז בלי מופע: הדלתות פתוחות והאור דולק.";
+const CALM_REPLY = HE.designer60;
 
 /** Returns the reply for a view command, or null when the text is meant for Noa. */
 function command(text) {
@@ -641,7 +642,7 @@ function command(text) {
 $("#show-btn").addEventListener("click", () => {
   if (!viewer) return;
   if (show.playing) return show.stop();
-  announce(startShow() ? "המופע מתחיל" : CALM_REPLY);
+  announce(startShow() ? HE.designer61 : CALM_REPLY);
 });
 // A screen reader may send only a click, and the panel and header are outside the view: they stop the show too.
 document.addEventListener("click", (e) => {
@@ -656,8 +657,8 @@ document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("clic
 
 // "How it is built": display only, the design itself does not change. The stages change too fast to be read aloud,
 // so the caption is hidden from screen readers and they get one message at the start and one at the end.
-const STAGES = { body: "גוף", dividers: "מחיצות", shelves: "מדפים", drawers: "מגירות", doors: "דלתות" };
-const BUILD_END = { done: "ההרכבה הסתיימה", skip: "ההרכבה דולגה, הארון מוצג במלואו" };
+const STAGES = { body: HE.designer62, dividers: HE.designer63, shelves: HE.designer64, drawers: HE.designer65, doors: HE.catalog5 };
+const BUILD_END = { done: HE.designer66, skip: HE.designer67 };
 $("#build-btn").addEventListener("click", () => {
   if (!viewer) return;
   if (viewer.assembling) return viewer.skipAssembly();
@@ -666,18 +667,18 @@ $("#build-btn").addEventListener("click", () => {
   S = { ...S, doorsOpen: true };  // the assembly always ends with the doors open
   viewer.setDoors(true);
   render();                       // so the panel's buttons already say what they will do then
-  btn.textContent = "דילוג";
+  btn.textContent = HE.designer68;
   caption.hidden = false;
   const kinds = viewer.assemble({
-    onStage: ({ kind, wall }) => { caption.textContent = STAGES[kind] + (walls > 1 ? `, קיר ${wall + 1}` : ""); },
+    onStage: ({ kind, wall }) => { caption.textContent = STAGES[kind] + (walls > 1 ? `, ${HE.chat26} ${wall + 1}` : ""); },
     onEnd: (reason) => {
-      btn.textContent = "איך זה נבנה";
+      btn.textContent = HE.designer69;
       caption.hidden = true;
       caption.textContent = "";
       if (BUILD_END[reason]) announce(BUILD_END[reason]);
     },
   });
-  announce(`ההרכבה התחילה: ${kinds.map((k) => STAGES[k]).join(", ")}`);
+  announce(`${HE.designer70} ${kinds.map((k) => STAGES[k]).join(", ")}`);
 });
 $("#sound-btn").addEventListener("click", () => {
   const on = sounds.toggle();
@@ -692,7 +693,7 @@ $("#spark-btn").addEventListener("click", () => {
 
 // "Walk inside" a walk-in closet: display only, the design itself does not change.
 const HINT = $("#stage-hint").textContent;
-const WALK_HINT = "גררו כדי להסתכל · לחצו על הרצפה, גללו או השתמשו בחצים כדי ללכת · Escape ליציאה";
+const WALK_HINT = HE.designer71;
 const WALK_KEYS = { ArrowUp: "forward", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right", PageUp: "up", PageDown: "down" };
 
 // The enchanted hall around the visitor. Scenery only; the choice is remembered on this browser.
@@ -716,12 +717,12 @@ function enterWalk() {
   if ($("#hands-btn").getAttribute("aria-expanded") === "true") $("#hands-btn").click();  // hands steer the view from outside: the camera goes off
   viewer.skipAssembly();  // it ends with the doors open, so it has to end before they close
   const { data } = S.view, btn = $("#walk-btn"), look = $("#walk-look");
-  if (!viewer.canWalk()) return toast("המעבר בין הקירות צר מדי לכניסה. הרחבת הקיר הראשי תפנה מקום.", 5000);
+  if (!viewer.canWalk()) return toast(HE.designer72, 5000);
   const reopen = data.doors === "hinged" && S.doorsOpen;  // open leaves would fill the aisle
   const doors = (open) => {
     S = { ...S, doorsOpen: open };
     viewer.setDoors(open);
-    $("#doors-btn").textContent = open ? "סגירת דלתות" : "פתיחת דלתות";
+    $("#doors-btn").textContent = open ? HE.designer28 : HE.designer29;
   };
   const was = { open: viewer.open, version: S.view.version };
   if (reopen) doors(false);
@@ -729,14 +730,14 @@ function enterWalk() {
     $(".stage").classList.toggle("walking", inside);
     $("#walk-pad").hidden = $("#magic-btn").hidden = !inside;
     showMagic();
-    btn.textContent = inside ? "יציאה מהחדר" : "כניסה פנימה";
+    btn.textContent = inside ? HE.designer73 : HE.designer74;
     $("#stage-hint").textContent = inside ? WALK_HINT : HINT;
     look.hidden = true;
   };
   let first = true;
   viewer.enterWalk({
     onLook: (cell) => {
-      const text = cell ? `מול ${S.view.data.walls.length > 1 ? `קיר ${cell.wall + 1}, ` : ""}תא ${cell.cell + 1}` : "";
+      const text = cell ? `${HE.designer75} ${S.view.data.walls.length > 1 ? `${HE.chat26} ${cell.wall + 1}, ` : ""}${HE.designer76} ${cell.cell + 1}` : "";
       look.textContent = text;
       look.hidden = !text;
       if (text && !first) announce(text);  // the first one would cut the entry message short
@@ -750,13 +751,13 @@ function enterWalk() {
         if (S.view.version === was.version) { viewer.restore(was.open); render(); }  // also the doors that were closed one by one
       }
       if (inside) btn.focus();
-      if (reason === "update") toast("יצאתם מהחדר, כי אין בעיצוב החדש מקום לעמוד בו");
-      else announce("יצאתם מחדר הארונות");
+      if (reason === "update") toast(HE.designer77);
+      else announce(HE.designer78);
     },
   });
   ui(true);
   $(".stage").focus();
-  announce(`נכנסתם לחדר הארונות. ${reopen ? "הדלתות נסגרו כדי לפנות מעבר. " : ""}חצים להליכה ולפנייה, Escape ליציאה.`);
+  announce(`${HE.designer80} ${reopen ? HE.designer79 : ""}${HE.designer81}`);
 }
 $("#walk-btn").addEventListener("click", () => { if (viewer?.walking) viewer.exitWalk(); else if (S.view) enterWalk(); });
 document.addEventListener("keydown", (e) => {
@@ -847,7 +848,7 @@ function stopDay() {
   cancelAnimationFrame(dayRun);
   dayRun = 0;
   showHour();
-  $("#day-play").textContent = "הפעלת יממה";
+  $("#day-play").textContent = HE.designer82;
   $("#day-bar").classList.remove("playing");
 }
 
@@ -867,7 +868,7 @@ range.addEventListener("keydown", (e) => {
 });
 $("#day-play").addEventListener("click", () => {
   if (!S.view) return;
-  if (dayRun) { stopDay(); setHour(clampHour(S.hour), true); return announce(`נעצר בשעה ${hourLabel(S.hour)}`); }
+  if (dayRun) { stopDay(); setHour(clampHour(S.hour), true); return announce(`${HE.designer83} ${hourLabel(S.hour)}`); }
   const back = S.dayHour;
   setHour(DAY_START);  // glide to dawn first (0.8 seconds, as any change of hour), then ten seconds of day
   S = { ...S, dayHour: back };
@@ -875,12 +876,12 @@ $("#day-play").addEventListener("click", () => {
   const frame = (now) => {
     if (calm()) return pickHour(S.hour);  // motion was turned off in the middle
     if (now >= start) setHour(playHour(now - start), true);
-    if (now - start >= PLAY_MS) { stopDay(); return announce(`היממה הסתיימה. ${hourLabel(S.hour)}`); }
+    if (now - start >= PLAY_MS) { stopDay(); return announce(`${HE.designer84} ${hourLabel(S.hour)}`); }
     dayRun = requestAnimationFrame(frame);
   };
-  $("#day-play").textContent = "עצירה";
+  $("#day-play").textContent = HE.designer85;
   $("#day-bar").classList.add("playing");
-  announce("היממה התחילה, עשר שניות מבוקר עד לילה");
+  announce(HE.designer86);
   dayRun = requestAnimationFrame(frame);
 });
 CALM.addEventListener("change", showHour);
@@ -902,7 +903,7 @@ function showReach() {
   const data = pack?.state === "offer" ? pack.plan.data : S.view.data, c = S.options.constraints;  // what the picture shows
   const items = cm ? tooHigh(data, c, reachOf(cm, stool)) : [];
   const saved = cm && stool ? tooHigh(data, c, reachOf(cm)).length - items.length : 0;
-  const text = cm ? reachText(items, reachOf(cm, stool)) + (saved ? ` השרפרף הוסיף ${saved === 1 ? "פריט אחד" : `${saved} פריטים`} להישג היד.` : "") : `הקלידו גובה בין ${MIN_CM} ל־${MAX_CM} ס״מ.`;
+  const text = cm ? reachText(items, reachOf(cm, stool)) + (saved ? ` ${HE.designer89} ${saved === 1 ? HE.designer87 : `${saved} ${HE.designer88}`} ${HE.designer90}` : "") : `${HE.designer91} ${MIN_CM} ${HE.designer92}${MAX_CM} ${HE.designer93}`;
   if ($("#reach-text").textContent !== text) $("#reach-text").textContent = text;  // role="status" reads every change aloud
   $("#reach-more").hidden = !items.length;
   $("#reach-list").innerHTML = reachList(items, data.walls.length).map((line) => `<li>${esc(line)}</li>`).join("");
@@ -937,8 +938,8 @@ $("#photo-btn").addEventListener("click", async (e) => {
   try {
     await queue;  // the image shows the latest saved state, with its price
     const result = await saveImage(viewer, S.view, S.materials);
-    if (result === "downloaded") toast("התמונה נשמרה");
-  } catch (err) { toast(err.message || "לא הצלחנו לשמור את התמונה"); }
+    if (result === "downloaded") toast(HE.designer94);
+  } catch (err) { toast(err.message || HE.designer95); }
   finally { btn.disabled = timeMachine.busy(); }
 });
 $("#tour-btn").addEventListener("click", () => { viewer?.exitWalk(); startTour(); });  // the tour points at the regular view
@@ -960,7 +961,7 @@ setupHandPanel($("#hands-btn"), $("#hands-panel"), $(".stage"), {
     viewer.clearSpotlight();
     S = { ...S, doorsOpen: open };
     viewer.setDoors(open);
-    $("#doors-btn").textContent = open ? "סגירת דלתות" : "פתיחת דלתות";  // no full redraw: a half-typed field stays
+    $("#doors-btn").textContent = open ? HE.designer28 : HE.designer29;  // no full redraw: a half-typed field stays
   },
 });
 
@@ -981,5 +982,5 @@ $(".stage").addEventListener("keydown", (e) => {
 mountA11y();
 
 start().catch((err) => {
-  $("#panel").innerHTML = `<div class="alert" role="alert">${esc(err.message)}</div><p><a href="index.html">חזרה לדף הבית</a></p>`;
+  $("#panel").innerHTML = `<div class="alert" role="alert">${esc(err.message)}</div><p><a href="index.html">${HE.designer96}</a></p>`;
 });

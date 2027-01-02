@@ -2,10 +2,11 @@
 // The socket only announces. Edits keep going through PATCH, with expected_version.
 import { api } from "./api.js";
 import { announce, modal, toast } from "./ui.js";
+import { HE } from "./strings.he.js";
 
 // One colour and name per participant, so a highlight is never told apart by colour alone.
-export const WANDS = [{ name: "טורקיז", color: 0x0f9d8c }, { name: "סגול", color: 0x8b5cf6 }, { name: "כתום", color: 0xd9641e },
-  { name: "ורוד", color: 0xd63384 }];
+export const WANDS = [{ name: HE.together1, color: 0x0f9d8c }, { name: HE.together2, color: 0x8b5cf6 }, { name: HE.together3, color: 0xd9641e },
+  { name: HE.together4, color: 0xd63384 }];
 const key = (id) => `invite:${id}`;
 const stored = (id) => { try { return JSON.parse(sessionStorage.getItem(key(id)) || "null"); } catch { return null; } };
 
@@ -19,7 +20,7 @@ export function takeInvite(id) {
   return stored(id)?.role === "partner";
 }
 
-const cellName = (cell, walls) => (walls > 1 ? `קיר ${cell.wall + 1}, ` : "") + `תא ${cell.cell + 1}`;
+const cellName = (cell, walls) => (walls > 1 ? `${HE.chat26} ${cell.wall + 1}, ` : "") + `${HE.designer76} ${cell.cell + 1}`;
 
 export function createTogether({ bar, id, getWalls, onVersion, onPeers }) {
   let socket = null, peers = [], role = null, mine = null, sent, retry, sparkles = true, spoken = "", ended = "";
@@ -35,9 +36,9 @@ export function createTogether({ bar, id, getWalls, onVersion, onPeers }) {
     bar.querySelectorAll("button").forEach((b) => { b.hidden = !invite; });
     if (ended) { bar.querySelector("[data-status]").textContent = ended; return; }
     if (!invite) return;
-    const lines = peers.map((p) => `${p.role === "owner" ? "בעל/ת העיצוב" : "שותף/ה"} (שרביט ${WANDS[p.id % WANDS.length].name}): ` +
-      (p.selected ? cellName(p.selected, getWalls()) : "לא בחרו תא"));
-    const text = role ? (lines.join(" · ") || "ממתינים לשותף/ה…") : "מתחברים…";
+    const lines = peers.map((p) => `${p.role === "owner" ? HE.together5 : HE.together6} (${HE.handPanel4} ${WANDS[p.id % WANDS.length].name}): ` +
+      (p.selected ? cellName(p.selected, getWalls()) : HE.together7));
+    const text = role ? (lines.join(" · ") || HE.together8) : HE.together9;
     const status = bar.querySelector("[data-status]");
     if (status.textContent !== text) status.textContent = text;
     if (role && text !== spoken) { spoken = text; announce(text); }
@@ -54,7 +55,7 @@ export function createTogether({ bar, id, getWalls, onVersion, onPeers }) {
     clearTimeout(retry);
     // An invited visitor has nothing left to edit with, so the controls stop responding instead of failing one by one.
     if (stored(id)?.role === "partner") {
-      ended = `${message}. אפשר לצפות, לא לשנות.`;
+      ended = `${message}. ${HE.together10}`;
       document.querySelector(".panel").inert = true;
       document.querySelector("#surprise-btn").style.display = "none";  // it edits too, and sits in the view
     }
@@ -79,10 +80,10 @@ export function createTogether({ bar, id, getWalls, onVersion, onPeers }) {
     ws.onclose = (e) => {
       if (socket !== ws) return;  // closed on purpose
       socket = null; role = null; peers = [];
-      if (e.code === 4404) return end("העיצוב המשותף נסגר או שפג תוקף ההזמנה");
+      if (e.code === 4404) return end(HE.together11);
       changed();
       // Full is often temporary (a slot of a dropped connection), so the invite is kept and tried again.
-      if (e.code === 4429) toast("אין כרגע מקום בעיצוב המשותף, ננסה שוב");
+      if (e.code === 4429) toast(HE.together12);
       if (e.code !== 4403) retry = setTimeout(connect, e.code === 4429 ? 10_000 : 2000);
     };
     draw();
@@ -108,15 +109,15 @@ export function createTogether({ bar, id, getWalls, onVersion, onPeers }) {
     const link = new URL("designer.html", location.href);
     link.search = new URLSearchParams({ id }).toString();
     link.hash = new URLSearchParams({ together: open.token }).toString();
-    await modal(`<h2>מעצבים ביחד</h2><p>כל מי שיש לו את הקישור יוכל <strong>לשנות</strong> את העיצוב, בלי חשבון, עד שעתיים או עד שתסגרו את ההזמנה.</p>
-      <label for="invite-link">קישור הזמנה</label><input id="invite-link" dir="ltr" readonly>
-      <div><button class="btn primary" data-copy>העתקת קישור</button> <button class="btn" data-close>המשך בעיצוב</button></div>`, (el, close) => {
+    await modal(`<h2>${HE.designer26}</h2><p>${HE.together13} <strong>${HE.together14}</strong> ${HE.together15}</p>
+      <label for="invite-link">${HE.together16}</label><input id="invite-link" dir="ltr" readonly>
+      <div><button class="btn primary" data-copy>${HE.designer45}</button> <button class="btn" data-close>${HE.together17}</button></div>`, (el, close) => {
       const input = el.querySelector("#invite-link");
       input.value = link.href;
       el.querySelector("[data-close]").onclick = () => close(null);
       el.querySelector("[data-copy]").onclick = async () => {
-        try { await navigator.clipboard.writeText(input.value); toast("הקישור הועתק"); }
-        catch { input.focus(); input.select(); toast("אפשר להעתיק את הקישור ידנית"); }
+        try { await navigator.clipboard.writeText(input.value); toast(HE.designer47); }
+        catch { input.focus(); input.select(); toast(HE.designer48); }
       };
     });
   }
@@ -127,7 +128,7 @@ export function createTogether({ bar, id, getWalls, onVersion, onPeers }) {
     const ws = socket;
     socket = null;
     ws?.close();
-    end("ההזמנה נסגרה. הקישור כבר לא עובד");
+    end(HE.together18);
   });
   bar.querySelector("[data-sparkles]").addEventListener("click", () => { sparkles = !sparkles; changed(); });
 

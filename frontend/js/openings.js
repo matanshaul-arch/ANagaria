@@ -1,6 +1,7 @@
 // Which doors and drawers are open in the 3D view, and what can open at all (task 22). Pure state, no DOM and no WebGL:
 // display only, never part of the design. Lengths in mm, like the design itself.
 import { cellWidth, doorCount } from "./geometry.js";
+import { HE } from "./strings.he.js";
 
 const range = (n) => [...Array(n).keys()];
 const EDGE = 25;  // overlaps smaller than this are the panels' own overlap, not an obstacle
@@ -48,23 +49,23 @@ export function doorOf(data, c, wi, ci) {
   return Math.min(doorCount(wall, data.doors, c) - 1, Math.floor(((ci + 0.5) * cellWidth(wall)) / (wall.width / doorCount(wall, data.doors, c))));
 }
 
-const place = (data, wi, ci) => `${data.walls.length > 1 ? `קיר ${wi + 1}, ` : ""}תא ${ci + 1}`;
+const place = (data, wi, ci) => `${data.walls.length > 1 ? `${HE.chat26} ${wi + 1}, ` : ""}${HE.designer76} ${ci + 1}`;
 export function drawerName(count, i) {
-  return `מגירה ${i + 1}${count > 1 && i === 0 ? " (תחתונה)" : count > 1 && i === count - 1 ? " (עליונה)" : ""}`;
+  return `${HE.openings3} ${i + 1}${count > 1 && i === 0 ? HE.openings1 : count > 1 && i === count - 1 ? HE.openings2 : ""}`;
 }
 export const BLOCKED = {
-  wall: "אין מקום לפתוח עד הסוף את המגירות בתא הזה: ארון בקיר אחר חוסם אותן. כדאי לבחור כאן מדפים או תלייה.",
-  sliding: "עם דלתות הזזה המגירות בתא הזה לא יכולות להיפתח: תמיד נשארת דלת מולן. דלתות ציר או חלוקה אחרת יפתרו את זה.",
+  wall: HE.openings4,
+  sliding: HE.openings5,
 };
 /** What happened, in words: for screen readers and for the message on screen. */
 export function touchText(data, { kind, wall, cell, index, opened, block, whisper, shut }) {
   if (block) return BLOCKED[block];
-  const done = opened ? "נפתחה" : "נסגרה";
-  const what = kind === "drawer" ? `${drawerName(data.walls[wall].cells[cell].drawers, index)} ב${place(data, wall, cell)} ${done}`
-    : data.doors === "hinged" ? `הדלת של ${place(data, wall, index)} ${done}`
-    : `${data.walls.length > 1 ? `קיר ${wall + 1}, ` : ""}דלת הזזה ${index + 1} ${done}`;
-  const also = !shut ? "" : shut === 1 ? ". מגירה אחת נסגרה בגללה" : `. ${shut} מגירות נסגרו בגללה`;
-  return `${what}${also}${whisper ? ". מצאתם את המגירה הלוחשת!" : ""}`;
+  const done = opened ? HE.openings6 : HE.openings7;
+  const what = kind === "drawer" ? `${drawerName(data.walls[wall].cells[cell].drawers, index)} ${HE.openings8}${place(data, wall, cell)} ${done}`
+    : data.doors === "hinged" ? `${HE.openings9} ${place(data, wall, index)} ${done}`
+    : `${data.walls.length > 1 ? `${HE.chat26} ${wall + 1}, ` : ""}${HE.openings10} ${index + 1} ${done}`;
+  const also = !shut ? "" : shut === 1 ? HE.openings11 : `. ${shut} ${HE.openings12}`;
+  return `${what}${also}${whisper ? HE.openings13 : ""}`;
 }
 
 /** The doors and drawers of one cell, for the buttons in the panel: { door, drawers, block }. */

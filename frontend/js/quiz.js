@@ -1,6 +1,7 @@
 import { api, guest } from "./api.js";
 import { QUESTIONS, RESULTS, score } from "./quiz-data.js";
 import { announce, esc, footer, header, toast } from "./ui.js";
+import { HE } from "./strings.he.js";
 
 header("");
 footer();
@@ -29,11 +30,11 @@ function show(html) {
 
 function question(i) {
   const { q, answers } = QUESTIONS[i];
-  show(`<p class="muted" id="quiz-step">שאלה ${i + 1} מתוך ${QUESTIONS.length}</p>
-    <progress max="${QUESTIONS.length}" value="${i}" aria-label="התקדמות בחידון"></progress>
+  show(`<p class="muted" id="quiz-step">${HE.quiz2} ${i + 1} ${HE.catalog34} ${QUESTIONS.length}</p>
+    <progress max="${QUESTIONS.length}" value="${i}" aria-label="${HE.quiz3}"></progress>
     <h2 tabindex="-1" aria-describedby="quiz-step">${esc(q)}</h2>
     <div class="answers">${answers.map(([text], n) => `<button class="btn" type="button" data-n="${n}" aria-pressed="${picks[i] === answers[n][1]}">${esc(text)}</button>`).join("")}</div>
-    ${i ? '<button class="btn ghost" type="button" data-back>לשאלה הקודמת</button>' : ""}`);
+    ${i ? `<button class="btn ghost" type="button" data-back>${HE.quiz1}</button>` : ""}`);
   box.querySelectorAll("[data-n]").forEach((b) => {
     b.onclick = (e) => {
       if (e.detail > 1) return;  // a double click must not answer the next question unseen
@@ -46,12 +47,12 @@ function question(i) {
 
 function result() {
   const key = score(picks), { name, line, design } = RESULTS[key];
-  show(`<p class="muted" id="quiz-step">יצא לכם</p><h2 tabindex="-1" aria-describedby="quiz-step" data-result="${key}">${esc(name)}</h2>
+  show(`<p class="muted" id="quiz-step">${HE.quiz4}</p><h2 tabindex="-1" aria-describedby="quiz-step" data-result="${key}">${esc(name)}</h2>
     ${magic() ? wardrobe(key) : ""}
     <p>${esc(line)}</p>
-    <div class="actions"><button class="btn primary" type="button" data-open>לפתוח במעצב</button>
-      <button class="btn" type="button" data-again>מההתחלה</button></div>
-    <label class="switch"><input type="checkbox" data-magic ${magic() ? "checked" : ""}> אפקט קסם</label>`);
+    <div class="actions"><button class="btn primary" type="button" data-open>${HE.quiz5}</button>
+      <button class="btn" type="button" data-again>${HE.quiz6}</button></div>
+    <label class="switch"><input type="checkbox" data-magic ${magic() ? "checked" : ""}> ${HE.quiz7}</label>`);
   box.querySelector("[data-again]").onclick = () => { picks.length = 0; question(0); };
   box.querySelector("[data-magic]").onchange = (e) => {
     try { localStorage.setItem("quiz-magic", e.target.checked ? "on" : "off"); } catch { /* not remembered */ }
@@ -69,7 +70,7 @@ const busy = (on) => box.querySelectorAll("[data-open], [data-again]").forEach((
 async function open(key, { width, template, ...appearance }) {
   const draft = (drafts[key] ??= {});
   busy(true);
-  announce("פותחים את המעצב");
+  announce(HE.quiz8);
   try {
     if (!draft.ready) {
       let view = draft.id ? await api(`/configurations/${draft.id}`, { configId: draft.id })

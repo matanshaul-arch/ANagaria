@@ -1,28 +1,29 @@
 // "Which wardrobe are you?" (task 32): the questions, the four characters and the scoring. No DOM here.
 
 // Each answer counts for one character. The order differs per question, so position gives nothing away.
+import { HE } from "./strings.he.js";
 export const QUESTIONS = [
-  { q: "הכיסא בחדר שלכם הוא:", answers: [
-    ["כיסא. ברור", "minimal"], ["ארון נוסף", "later"], ["מדף לנעליים", "shoes"], ["קולב עם ארבע רגליים", "hang"]] },
-  { q: "כמה זוגות נעליים יש לכם?", answers: [
-    ["מספר שלא אומרים בקול", "shoes"], ["שניים. שמאל וימין, פעמיים", "minimal"], ["לא יודע, הם מתחת למיטה", "later"], ["אחד לכל שמלה או חליפה", "hang"]] },
-  { q: "כביסה נקייה אצלכם:", answers: [
-    ["עוברת ישר לקולב", "hang"], ["גרה בסל עד הכביסה הבאה", "later"], ["מקופלת בדיוק לשלושה", "minimal"], ["ממתינה, כי מסדרים קודם את הנעליים", "shoes"]] },
-  { q: "חבר פותח לכם את הארון בלי להזהיר:", answers: [
-    ["אין בעיה, יש שם שלוש חולצות", "minimal"], ["הכול נופל עליו", "later"], ["הוא מוצא שורה של קופסאות ממוינות", "shoes"], ["הוא הולך לאיבוד בין המעילים", "hang"]] },
-  { q: "מה המשפט שלכם?", answers: [
-    ["“אחר כך אסדר”", "later"], ["“זה לא מתקמט אם תולים נכון”", "hang"], ["“את זה עוד לא יש לי בצבע הזה”", "shoes"], ["“אין לי צורך בזה”", "minimal"]] },
+  { q: HE.quizData1, answers: [
+    [HE.quizData2, "minimal"], [HE.quizData3, "later"], [HE.quizData4, "shoes"], [HE.quizData5, "hang"]] },
+  { q: HE.quizData6, answers: [
+    [HE.quizData7, "shoes"], [HE.quizData8, "minimal"], [HE.quizData9, "later"], [HE.quizData10, "hang"]] },
+  { q: HE.quizData11, answers: [
+    [HE.quizData12, "hang"], [HE.quizData13, "later"], [HE.quizData14, "minimal"], [HE.quizData15, "shoes"]] },
+  { q: HE.quizData16, answers: [
+    [HE.quizData17, "minimal"], [HE.quizData18, "later"], [HE.quizData19, "shoes"], [HE.quizData20, "hang"]] },
+  { q: HE.quizData21, answers: [
+    [HE.quizData22, "later"], [HE.quizData23, "hang"], [HE.quizData24, "shoes"], [HE.quizData25, "minimal"]] },
 ];
 
 // `design` is applied with the same operations the designer uses.
 export const RESULTS = {
-  minimal: { name: "המינימליסטית", line: "מעט, מדויק, ובלי ידיות מיותרות. הקיר הלבן הוא חלק מהעיצוב.",
+  minimal: { name: HE.quizData26, line: HE.quizData27,
     design: { width: 1200, template: "hang", material: "white", doors: "hinged", handle: "push", mirror: false } },
-  shoes: { name: "אספן הנעליים", line: "לכל זוג מדף, ולכל מדף סיפור. אגוז, כי אוסף רציני.",
+  shoes: { name: HE.quizData28, line: HE.quizData29,
     design: { width: 2400, template: "shelves", material: "walnut", doors: "hinged", handle: "bar", mirror: false } },
-  hang: { name: "מלכת הקולבים", line: "הכול תלוי, הכול נראה. ומראה, כמובן.",
+  hang: { name: HE.quizData30, line: HE.quizData31,
     design: { width: 3000, template: "hang", material: "oak", doors: "sliding", handle: "bar", mirror: true } },
-  later: { name: "אלוף ה„אחר כך אסדר”", line: "הרבה מגירות. סוגרים, ואף אחד לא יודע.",
+  later: { name: HE.quizData32, line: HE.quizData33,
     design: { width: 2400, template: "drawers", material: "ash", doors: "hinged", handle: "knob", mirror: false } },
 };
 

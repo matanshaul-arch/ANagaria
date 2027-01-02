@@ -2,6 +2,7 @@
 // It never edits the design: it only reads element positions and moves focus inside its own card.
 import { announce } from "./ui.js";
 import { markSeen, move, progressLabel, shouldAutoOpen, TOUR_STEPS } from "./tour-steps.js";
+import { HE } from "./strings.he.js";
 
 let active = null;
 
@@ -24,9 +25,9 @@ export function startTour() {
       <p id="tour-text"></p>
       <div class="tour-dots" aria-hidden="true"></div>
       <div class="tour-actions">
-        <button type="button" class="btn ghost" data-tour="skip">דילוג</button>
-        <span class="tour-nav"><button type="button" class="btn" data-tour="prev">הקודם</button>
-        <button type="button" class="btn primary" data-tour="next">הבא</button></span>
+        <button type="button" class="btn ghost" data-tour="skip">${HE.designer68}</button>
+        <span class="tour-nav"><button type="button" class="btn" data-tour="prev">${HE.panel52}</button>
+        <button type="button" class="btn primary" data-tour="next">${HE.panel53}</button></span>
       </div>
     </div>`;
   const card = back.querySelector(".tour-card"), spot = back.querySelector(".tour-spot");
@@ -78,7 +79,7 @@ export function startTour() {
     $("#tour-text").textContent = step.text;
     $(".tour-dots").innerHTML = TOUR_STEPS.map((_, i) => `<i class="${i === index ? "on" : ""}"></i>`).join("");
     $('[data-tour="prev"]').disabled = index === 0;
-    $('[data-tour="next"]').textContent = last ? "סיום" : "הבא";
+    $('[data-tour="next"]').textContent = last ? HE.tour1 : HE.panel53;
     $('[data-tour="skip"]').hidden = last;
     // On a phone the panel and Noa are closed sheets (task 12): let the target's sheet open before measuring it.
     document.dispatchEvent(new CustomEvent("tour-target", { detail: step.target && document.querySelector(step.target) }));

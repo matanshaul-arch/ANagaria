@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { cellHeights, cellWidth } from "./geometry.js";
 import { STOOL_CM } from "./reach.js";
+import { HE } from "./strings.he.js";
 
 const M = (mm) => mm / 1000;
 const GOLD = 0xc98a12, BAD = "#b3261e";
@@ -96,7 +97,7 @@ export function buildReach({ data, c, frames, cm, reach, lift, items }) {
     s.position.set(person.position.x, 0, person.position.z);
     group.add(s);
   }
-  const note = label(`עד כאן בערך: ${Math.round(reach / 10)} ס״מ`, "#6b4a00");
+  const note = label(`${HE.apprentice1} ${Math.round(reach / 10)} ${HE.apprentice2}`, "#6b4a00");
   note.position.set(person.position.x - 0.3, hand + 0.32 * (cm / 160), person.position.z);
   body.add(note);
   const gold = new THREE.MeshBasicMaterial({ color: GOLD });
@@ -121,7 +122,7 @@ export function buildReach({ data, c, frames, cm, reach, lift, items }) {
     const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w - 0.01, 0.075, rail ? 0.075 : D)), dash);
     box.computeLineDistances();
     mark.add(box);
-    const text = label(rail ? "✕ מוט גבוה מדי" : "✕ גבוה מדי", BAD);
+    const text = label(rail ? HE.apprentice3 : HE.apprentice4, BAD);
     text.position.set(x, y - 0.1, D);  // under the board, so the stripes stay in view
     g.add(text);
   });

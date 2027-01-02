@@ -1,6 +1,7 @@
 // The magic show (task 26): one command that plays night, golden sparks, opening doors and a camera tour.
 // Display only. Any touch, key, edit or other command stops it.
 import * as THREE from "three";
+import { HE } from "./strings.he.js";
 
 const SWIRL = 340, BURST = 300;
 export const REDUCED = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("a11y-calm");
@@ -50,14 +51,14 @@ export class MagicShow {
     run("night");
     run("fit");
     this.viewer.move({ zoom: 0.86, ms: 900 });
-    caption("ששש…");
+    caption(HE.magicShow1);
     at(900, () => this._swirl(4200));
-    at(2900, () => { caption("ארון, תיפתח!"); run("open"); this._burst(2600, BURST); });
+    at(2900, () => { caption(HE.magicShow2); run("open"); this._burst(2600, BURST); });
     at(3400, () => this.viewer.move({ yaw: -0.55, zoom: 0.68, ms: 2200 }));
     at(5700, () => { caption(""); this.viewer.move({ yaw: 1.1, ms: 3000 }); });
     at(6200, () => this._swirl(4000));
     at(8800, () => this.viewer.move({ yaw: -0.55, zoom: 1.47, ms: 1800 }));
-    at(10600, () => { caption("הקסם שלכם מוכן"); this._burst(2000, BURST); });
+    at(10600, () => { caption(HE.magicShow3); this._burst(2000, BURST); });
     at(12600, () => this.stop(true));
     return true;
   }

@@ -3,9 +3,10 @@ import { createHandControl } from "./gestures.js";
 import { announce } from "./ui.js";
 import { focusTool } from "./tools-menu.js";
 import { createWand } from "./wand.js";
+import { HE } from "./strings.he.js";
 
-const NAMES = { open: "כף פתוחה", fist: "אגרוף", pinch: "צביטה", point: "שרביט", other: "יד" };
-const DONE = { open: "הדלתות נפתחות", close: "הדלתות נסגרות" };
+const NAMES = { open: HE.handPanel1, fist: HE.handPanel2, pinch: HE.handPanel3, point: HE.handPanel4, other: HE.handPanel5 };
+const DONE = { open: HE.handPanel6, close: HE.handPanel7 };
 const TRAIL = 26;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("a11y-calm");
 
@@ -41,13 +42,13 @@ export function setupHandPanel(button, panel, stage, hooks) {
 
   const control = createHandControl($("video"), overlay, {
     status(text) { status.textContent = text; announce(text); },
-    failed() { wand?.clear(); $("[data-stop]").textContent = "סגירה"; },
+    failed() { wand?.clear(); $("[data-stop]").textContent = HE.designer46; },
     frame({ pose, actions, progress, point, aim }) {
       drawTrail(point, !!aim);
       wand ??= hooks.viewer() && createWand(hooks.viewer(), stage, { data: hooks.data, announce, onSelect: () => hooks.doors(true) });
       wand?.aim(aim);
       bar.value = progress;
-      let text = pose ? NAMES[pose] : "הראו יד למצלמה";
+      let text = pose ? NAMES[pose] : HE.gestures4;
       for (const a of actions) {
         if (a.type === "rotate") hooks.rotate(a.yaw);
         else if (a.type === "zoom") hooks.zoom(a.factor);
@@ -88,7 +89,7 @@ export function setupHandPanel(button, panel, stage, hooks) {
     $(".hands-view").append(overlay);
     stage.append(trailCanvas);
     $("[data-stop]").focus();
-    $("[data-stop]").textContent = "כיבוי המצלמה";
+    $("[data-stop]").textContent = HE.handPanel8;
     control.start();
   });
   panel.querySelectorAll("[data-close], [data-stop]").forEach((b) => b.addEventListener("click", () => { close(); focusTool(button); }));

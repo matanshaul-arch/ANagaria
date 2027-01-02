@@ -1,8 +1,9 @@
 // "A day in ten seconds" (task 20): what the light looks like at a given hour. Pure functions, no Three.js and no DOM.
 // An illustration, not astronomy: no city and no date. Noon is exactly the regular lighting of the designer.
+import { HE } from "./strings.he.js";
 
 export const DAY_START = 6, DAY_END = 22, NOON = 12, HOUR_STEP = 0.25, PLAY_MS = 10_000;
-export const MOMENTS = [["בוקר", 7], ["צהריים", NOON], ["שקיעה", 18.5], ["לילה", 21]];
+export const MOMENTS = [[HE.daylight1, 7], [HE.daylight2, NOON], [HE.daylight3, 18.5], [HE.daylight4, 21]];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -53,13 +54,13 @@ export const sunArc = (hour) => (hour < 19.25 ? clamp((hour - NOON) / 7.25, -1, 
 export const moonArc = (hour) => (hour >= 19 ? -1 + ((hour - 19) / 3) * 1.1 : null);
 
 export function hourName(hour) {
-  if (hour < 8) return "זריחה";
-  if (hour < 11.5) return "בוקר";
-  if (hour < 13) return "צהריים";
-  if (hour < 17) return "אחר הצהריים";
-  if (hour < 18.5) return "שעת הזהב";
-  if (hour < 19.5) return "שקיעה";
-  return "לילה, שעת הקסם";
+  if (hour < 8) return HE.daylight5;
+  if (hour < 11.5) return HE.daylight1;
+  if (hour < 13) return HE.daylight2;
+  if (hour < 17) return HE.daylight6;
+  if (hour < 18.5) return HE.daylight7;
+  if (hour < 19.5) return HE.daylight3;
+  return HE.daylight8;
 }
 export const clock = (hour) => `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`;
 export const hourLabel = (hour) => `${clock(hour)}, ${hourName(hour)}`;

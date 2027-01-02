@@ -1,6 +1,7 @@
 // "שמירת תמונה" (TASKS #5): a shareable card with the 3D render, the dimensions and the price.
 // The card always uses the light palette so it looks the same in WhatsApp whatever theme the device is in.
 import { cm, LABELS, money } from "./ui.js";
+import { HE } from "./strings.he.js";
 
 const SIZE = 1600;  // square, and no larger than WhatsApp's own resize, so it is not recompressed twice
 const HEAD = 150, FOOT = 270;
@@ -10,9 +11,9 @@ const C = { bg: "#faf8f5", sf: "#f6f3ee", ink: "#1f1d1a", mut: "#665f55", ln: "#
 export function cardText(view, materials = {}) {
   const d = view.data, q = view.quote;
   const dims = `${d.walls.map((w) => cm(w.width)).join(" + ")} × ${cm(d.height)} × ${cm(d.depth)}`;
-  const doors = LABELS.doors[d.doors] + (d.mirror && d.doors !== "none" ? " + מראה" : "");
+  const doors = LABELS.doors[d.doors] + (d.mirror && d.doors !== "none" ? HE.shareImage1 : "");
   return {
-    title: d.category === "walkin" ? "חדר ארונות בהתאמה אישית" : "ארון בהתאמה אישית",
+    title: d.category === "walkin" ? HE.shareImage2 : HE.shareImage3,
     dims,
     details: [materials[d.material] || d.material, doors].filter(Boolean).join(" · "),
     price: q?.available && q.total > 0 ? money(q.total, q.currency) : null,  // never "₪0" (CLAUDE.md)
@@ -52,7 +53,7 @@ export async function renderCard(viewer, view, materials) {
   g.fillStyle = C.ink;
   g.textAlign = "right";
   g.font = "700 48px Heebo, sans-serif";
-  g.fillText("הנגריה", right - 76, HEAD / 2);
+  g.fillText(HE.shareImage4, right - 76, HEAD / 2);
   g.textAlign = "left";
   g.fillStyle = C.mut;
   g.font = "500 34px Heebo, sans-serif";
@@ -67,7 +68,7 @@ export async function renderCard(viewer, view, materials) {
   g.textAlign = "right";
   g.fillStyle = C.mut;
   g.font = "500 30px Heebo, sans-serif";
-  g.fillText("רוחב × גובה × עומק", right, top + 62);
+  g.fillText(HE.shareImage5, right, top + 62);
   g.fillStyle = C.ink;
   g.font = "700 56px Heebo, sans-serif";
   // Canvas ignores bidi isolates, so the unit (RTL) and the numbers (LTR, W × H × D) are drawn separately.
@@ -79,7 +80,7 @@ export async function renderCard(viewer, view, materials) {
   g.fillText(visual, right, top + 125);
   const numbers = g.measureText(`${visual} `).width;
   g.direction = "rtl";
-  g.fillText("ס״מ", right - numbers, top + 125);
+  g.fillText(HE.apprentice2, right - numbers, top + 125);
   g.fillStyle = C.mut;
   g.font = "500 32px Heebo, sans-serif";
   g.fillText(t.details, right, top + 188);
@@ -88,31 +89,31 @@ export async function renderCard(viewer, view, materials) {
   if (t.price) {
     g.fillStyle = C.mut;
     g.font = "500 30px Heebo, sans-serif";
-    g.fillText(t.example ? "מחיר משוער · מחירים לדוגמה" : "מחיר משוער", pad, top + 62);
+    g.fillText(t.example ? HE.shareImage6 : HE.shareImage7, pad, top + 62);
     g.fillStyle = C.gr;
     g.font = "700 72px Heebo, sans-serif";
     g.fillText(t.price, pad, top + 130);
   } else {
     g.fillStyle = C.bad;
     g.font = "600 36px Heebo, sans-serif";
-    g.fillText("מחיר: לא זמין כרגע", pad, top + 125);
+    g.fillText(HE.shareImage8, pad, top + 125);
   }
   g.fillStyle = C.mut;
   g.font = "400 24px Heebo, sans-serif";
   g.textAlign = "center";
-  g.fillText("הדמיה להמחשה בלבד, לא שרטוט ייצור", SIZE / 2, SIZE - 32);
+  g.fillText(HE.shareImage9, SIZE / 2, SIZE - 32);
   return out;
 }
 
 // One click: on a phone, open the share sheet (WhatsApp is one tap away); elsewhere, download the PNG.
 export async function saveImage(viewer, view, materials) {
   const canvas = await renderCard(viewer, view, materials);
-  const blob = await new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("לא הצלחנו ליצור את התמונה"))), "image/png"));
+  const blob = await new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error(HE.shareImage10))), "image/png"));
   const name = `hanagaria-${view.id}.png`;
   const file = new File([blob], name, { type: "image/png" });
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: "הארון שלי · הנגריה" });
+      await navigator.share({ files: [file], title: HE.shareImage11 });
       return "shared";
     } catch (err) {
       if (err.name === "AbortError") return "cancelled";

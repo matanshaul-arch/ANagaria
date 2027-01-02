@@ -1,6 +1,7 @@
 // "See it in my room" (task 2): GLB and USDZ downloads, Quick Look on iPhone and WebXR placement elsewhere.
 import { startRoomPlacement } from "./room-placement.js";
 import { toast } from "./ui.js";
+import { HE } from "./strings.he.js";
 
 const $ = (sel) => document.querySelector(sel);
 const dispose = (model) => model?.traverse((part) => { if (part.isMesh) part.material.dispose(); });
@@ -40,7 +41,7 @@ export function setupRoomExport({ getViewer, ready }) {
       const link = Object.assign(document.createElement("a"), { href: url, download: `wardrobe.${format}` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }, () => toast("לא ניתן לייצא את הדגם. נסו שוב.")));
+    }, () => toast(HE.roomExport1)));
   }
 
   const status = $("#ar-status"), quickLook = $("#ar-quicklook");
@@ -52,11 +53,11 @@ export function setupRoomExport({ getViewer, ready }) {
       quickLookUrl = URL.createObjectURL(await usdz(model));
       quickLook.href = `${quickLookUrl}#allowsContentScaling=0`;
       quickLook.hidden = false;
-      status.textContent = "לחצו על הסמל לפתיחת Quick Look.";
+      status.textContent = HE.roomExport2;
     } else if (await navigator.xr?.isSessionSupported("immersive-ar")) {
       await startRoomPlacement(model, (message) => { status.textContent = message; });  // owns the model until the session ends
     } else {
-      status.textContent = "הדפדפן אינו תומך בהצבה בחדר. אפשר לסובב את הדגם כאן או לייצא GLB.";
+      status.textContent = HE.roomExport3;
     }
-  }, () => { status.textContent = "לא ניתן לפתוח הצבה כרגע. אפשר להמשיך בתצוגת התלת-ממד."; }));
+  }, () => { status.textContent = HE.roomExport4; }));
 }

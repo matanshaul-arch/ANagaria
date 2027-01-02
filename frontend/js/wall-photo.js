@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { esc, toast } from "./ui.js";
+import { HE } from "./strings.he.js";
 
 // The photo stays in memory until the customer explicitly requests analysis.
 export function createWallPhoto(hooks) {
@@ -11,34 +12,34 @@ export function createWallPhoto(hooks) {
   }
   function render() {
     if (!container) return;
-    const fields = [["width", "רוחב קיר ראשון"], ["height", "גובה"], ["depth", "עומק"]];
+    const fields = [["width", HE.wallPhoto1], ["height", HE.panel11], ["depth", HE.panel12]];
     container.innerHTML = `
-      <label class="btn sm" for="wall-file">בחירת תמונת גומחה</label>
+      <label class="btn sm" for="wall-file">${HE.wallPhoto13}</label>
       <input id="wall-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="sr-only" ${busy ? "disabled" : ""}>
-      ${file ? `<img class="wall-preview" src="${esc(url)}" alt="תמונת הגומחה שנבחרה">
-        <p class="small">במצב רגיל התמונה נשלחת ל־Claude בלחיצה על ניתוח. במצב הדגמה מוחזרת הצעה קבועה.</p>
-        <button class="btn sm" type="button" data-analyze ${busy ? "disabled" : ""}>${busy ? "מנתחת…" : "ניתוח התמונה"}</button>
-        <button class="btn sm" type="button" data-clear ${busy ? "disabled" : ""}>הסרה</button>` : ""}
+      ${file ? `<img class="wall-preview" src="${esc(url)}" alt="${HE.wallPhoto4}">
+        <p class="small">${HE.wallPhoto5}</p>
+        <button class="btn sm" type="button" data-analyze ${busy ? "disabled" : ""}>${busy ? HE.wallPhoto2 : HE.wallPhoto3}</button>
+        <button class="btn sm" type="button" data-clear ${busy ? "disabled" : ""}>${HE.catalog29}</button>` : ""}
       ${proposal ? `<form class="photo-proposal">
-        ${proposal.demo ? '<p role="status"><strong>מצב הדגמה · הצעה קבועה ללא ניתוח AI</strong></p>' : ""}
-        <p><strong>המידות מתמונה הן הערכה בלבד.</strong> מדדו ואשרו אותן לפני שינוי העיצוב.</p>
+        ${proposal.demo ? `<p role="status"><strong>${HE.wallPhoto6}</strong></p>` : ""}
+        <p><strong>${HE.wallPhoto8}</strong> ${HE.wallPhoto9}</p>
         <p>${esc(proposal.reason)}</p>
         ${fields.map(([key, label]) => {
           const [lo, hi] = hooks.constraints()[key];
-          return `<label>${label} בס״מ <input type="number" name="${key}_cm" step="0.1"
+          return `<label>${label} ${HE.wallPhoto7} <input type="number" name="${key}_cm" step="0.1"
             min="${lo / 10}" max="${hi / 10}" required value="${esc(String(proposal.estimate[key + "_cm"] ?? ""))}"></label>`;
         }).join("")}
-        <label>חומר מוצע <select name="material"><option value="">ללא שינוי</option>
+        <label>${HE.wallPhoto10} <select name="material"><option value="">${HE.wallPhoto11}</option>
           ${hooks.materials().map((m) => `<option value="${esc(m.code)}" ${m.code === proposal.material ? "selected" : ""}>${esc(m.name)}</option>`).join("")}
         </select></label>
-        <button class="btn primary sm" ${busy ? "disabled" : ""}>אישור ושינוי העיצוב</button>
+        <button class="btn primary sm" ${busy ? "disabled" : ""}>${HE.wallPhoto12}</button>
       </form>` : ""}
     `;
     container.querySelector("#wall-file").onchange = (e) => {
       const selected = e.target.files[0];
       if (!selected) return;
       if (selected.size > 15 * 1024 * 1024 || !/^image\/(jpeg|png|webp|heic|heif)$/i.test(selected.type)) {
-        toast("בחרו תמונה עד 15MB בפורמט JPEG, PNG או WebP."); return;
+        toast(HE.wallPhoto14); return;
       }
       clear(); file = selected; url = URL.createObjectURL(file); render();
     };
@@ -56,7 +57,7 @@ export function createWallPhoto(hooks) {
         await hooks.beforeSend();
         await hooks.applyPhoto(values);
         clear();
-      } catch (err) { toast(err.message || "העדכון נכשל."); }
+      } catch (err) { toast(err.message || HE.wallPhoto15); }
       finally { busy = false; render(); }
     };
   }
@@ -77,7 +78,7 @@ export function createWallPhoto(hooks) {
       const conf = hooks.getConfig();
       proposal = await api("/agent/wall-photo", { method: "POST", configId: conf.id,
         body: { config_id: conf.id, image: encoded } });
-    } catch (err) { toast(err.message || "לא ניתן לפתוח את התמונה. נסו JPEG או PNG."); }
+    } catch (err) { toast(err.message || HE.wallPhoto16); }
     finally { busy = false; render(); }
   }
   return { mount(element) { container = element; render(); } };

@@ -1,6 +1,7 @@
 import { BOARD, clamp, fits, percent, snap, stars, waste } from "./game-logic.js";
 import { expand, LEVELS } from "./game-data.js";
 import { announce, footer, header, ltr } from "./ui.js";
+import { HE } from "./strings.he.js";
 
 header("");
 footer();
@@ -18,7 +19,7 @@ const cm = (mm) => +(mm / 10).toFixed(1);
 const size = (p) => ltr(`${cm(p.w)}×${cm(p.h)}`);
 const shape = (id, rot) => (rot ? { w: parts[id].h, h: parts[id].w } : { w: parts[id].w, h: parts[id].h });
 const others = () => [...placed.values()];
-const where = (p) => `לוח ${p.board + 1}, ${cm(p.x)} ס״מ לאורך, ${cm(p.y)} ס״מ לרוחב`;
+const where = (p) => `${HE.game1} ${p.board + 1}, ${cm(p.x)} ${HE.game2} ${cm(p.y)} ${HE.game3}`;
 
 function start(next) {
   drag?.end();
@@ -37,14 +38,14 @@ function hold(id, byPointer = false) {
   placed.delete(id);
   const p = from || { board: lastBoard, x: 0, y: 0, rot: false, ...shape(id, false) };
   held = { ...p, id, from };
-  announce(`${parts[id].name} ${size(held)} ביד. ${where(held)}`);
+  announce(`${parts[id].name} ${size(held)} ${HE.game4} ${where(held)}`);
   render(byPointer ? "stay" : true);
 }
 
 // An on-screen button keeps the focus, so it can be pressed again; the keyboard stays on the part.
 function move(next, focusPart = true) {
   held = { ...held, ...clamp(next) };
-  announce(`${where(held)}${fits(held, others()) ? "" : ", המקום תפוס"}`);
+  announce(`${where(held)}${fits(held, others()) ? "" : HE.game5}`);
   render(focusPart);
 }
 
@@ -68,7 +69,7 @@ function cancel(redraw = true) {
 
 function giveBack() {
   held = null;
-  announce("החלק חזר לרשימה");
+  announce(HE.game6);
   render();
   focusTray();
 }
@@ -78,7 +79,7 @@ const focusTray = () => (tray.querySelector("button") || result.querySelector("b
 function place() {
   const p = snap(held, others());
   if (!fits(p, others())) {
-    announce("המקום תפוס. מזיזים לפנוי");
+    announce(HE.game7);
     boards.classList.add("refused");
     setTimeout(() => boards.classList.remove("refused"), 400);
     return;
@@ -87,7 +88,7 @@ function place() {
   placed.set(id, spot);
   lastBoard = spot.board;
   held = null;
-  announce(`${parts[id].name} הונח. ${where(spot)}`);
+  announce(`${parts[id].name} ${HE.game8} ${where(spot)}`);
   render();
   if ($("#magic").checked) sparkle(spot);
   if (placed.size === parts.length) finish(); else focusTray();
@@ -98,14 +99,14 @@ function finish() {
   const before = read(key), record = before === null || percent(share) < Number(before);
   if (record) write(key, String(percent(share)));
   result.hidden = false;
-  result.innerHTML = `<h2 tabindex="-1">כל החלקים על הלוחות</h2>
-    <p class="stars" role="img" aria-label="${n} מתוך 3 כוכבים">${"★".repeat(n)}${"☆".repeat(3 - n)}</p>
-    <p>פחת: <strong data-waste>${percent(share)}%</strong></p>
-    <p>${record ? "שיא אישי חדש!" : `השיא שלכם: ${Number(before)}%`}</p>
-    <button class="btn primary" type="button" data-again>שוב</button>`;
+  result.innerHTML = `<h2 tabindex="-1">${HE.game11}</h2>
+    <p class="stars" role="img" aria-label="${n} ${HE.game12}">${"★".repeat(n)}${"☆".repeat(3 - n)}</p>
+    <p>${HE.game13} <strong data-waste>${percent(share)}%</strong></p>
+    <p>${record ? HE.game9 : `${HE.game10} ${Number(before)}%`}</p>
+    <button class="btn primary" type="button" data-again>${HE.game14}</button>`;
   result.querySelector("[data-again]").onclick = () => start(level);
   result.querySelector("h2").focus();
-  announce(`סיימתם. פחת ${percent(share)} אחוז, ${n} כוכבים`);
+  announce(`${HE.game15} ${percent(share)} ${HE.game16} ${n} ${HE.game17}`);
 }
 
 // Board millimetres to the drawing, which is turned a quarter on a narrow screen.
@@ -114,7 +115,7 @@ const view = (p) => (narrow.matches ? { x: p.y, y: p.x, width: p.h, height: p.w 
 function piece(id, p, isHeld) {
   const v = view(p), cx = v.x + v.width / 2, cy = v.y + v.height / 2;
   const roomy = v.height >= 260;
-  const label = `${parts[id].name} ${size(p)}, ${isHeld ? "ביד" : "מונח"}, ${where(p)}`;
+  const label = `${parts[id].name} ${size(p)}, ${isHeld ? HE.game18 : HE.game19}, ${where(p)}`;
   return `<g class="piece${isHeld ? " held" : ""}${isHeld && !fits(p, others()) ? " bad" : ""}" data-part="${id}" role="button" tabindex="0" aria-label="${label}">
     <rect x="${v.x}" y="${v.y}" width="${v.width}" height="${v.height}"/>
     <text x="${cx}" y="${cy + (roomy ? -20 : 20)}" direction="rtl">${parts[id].name}</text>
@@ -125,8 +126,8 @@ function render(focusHeld = false) {
   const shown = view({ x: 0, y: 0, w: BOARD.w, h: BOARD.h });
   boards.innerHTML = Array.from({ length: level.boards }, (_, b) => {
     const here = [...placed].filter(([, p]) => p.board === b).map(([id, p]) => piece(id, p, false)).join("");
-    return `<figure><figcaption>לוח ${b + 1}</figcaption>
-      <svg data-board="${b}" viewBox="0 0 ${shown.width} ${shown.height}" role="group" aria-label="לוח ${b + 1}">
+    return `<figure><figcaption>${HE.game1} ${b + 1}</figcaption>
+      <svg data-board="${b}" viewBox="0 0 ${shown.width} ${shown.height}" role="group" aria-label="${HE.game1} ${b + 1}">
         <rect class="wood" width="${shown.width}" height="${shown.height}"/>${here}${held?.board === b ? piece(held.id, held, true) : ""}
       </svg></figure>`;
   }).join("");
@@ -141,10 +142,10 @@ function render(focusHeld = false) {
 
   actions.hidden = !held;
   result.hidden = placed.size < parts.length;  // the score stays through redraws, and returns if a pick-up is cancelled
-  $("#progress").textContent = `הונחו ${placed.size} מתוך ${parts.length} · פחת כרגע ${percent(waste(others()))}%`;
+  $("#progress").textContent = `${HE.game20} ${placed.size} ${HE.catalog34} ${parts.length} · ${HE.game21} ${percent(waste(others()))}%`;
   document.querySelectorAll("#levels button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === level.id)));
   const best = read(`tetris-best:${level.id}`);
-  $("#best").textContent = best === null ? "" : `השיא שלכם ברמה הזו: ${Number(best)}%`;
+  $("#best").textContent = best === null ? "" : `${HE.game22} ${Number(best)}%`;
   if (focusHeld) boards.querySelector(".piece.held")?.focus({ preventScroll: focusHeld === "stay" });
 }
 
@@ -286,7 +287,7 @@ actions.addEventListener("click", (e) => {
   else if (act === "back") giveBack();
 });
 
-$("#levels").innerHTML = LEVELS.map((l) => `<button class="chip" type="button" data-level="${l.id}">${l.name} <small>${ltr(l.note)} ס״מ</small></button>`).join("");
+$("#levels").innerHTML = LEVELS.map((l) => `<button class="chip" type="button" data-level="${l.id}">${l.name} <small>${ltr(l.note)} ${HE.apprentice2}</small></button>`).join("");
 $("#levels").addEventListener("click", (e) => {
   const id = e.target.closest("[data-level]")?.dataset.level;
   if (id) start(LEVELS.find((l) => l.id === id));

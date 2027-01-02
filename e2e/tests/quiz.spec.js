@@ -1,8 +1,9 @@
 // "Which wardrobe are you?" (task 32): from the first question to a ready design in the designer.
 const { test, expect, axeViolations } = require("./fixtures");
 const path = require("path");
-const source = require("fs").readFileSync(path.join(__dirname, "../../frontend/js/quiz-data.js"), "utf8");
-const { QUESTIONS, RESULTS } = new Function(`${source.replace(/export /g, "")}; return { QUESTIONS, RESULTS };`)();
+const source = ["strings.he.js", "quiz-data.js"].map((file) => require("fs").readFileSync(path.join(__dirname, "../../frontend/js", file), "utf8")
+  .replace(/^import .*$/gm, "").replace(/export /g, "")).join("\n");
+const { QUESTIONS, RESULTS } = new Function(`${source}; return { QUESTIONS, RESULTS };`)();
 
 async function answer(page, key) {
   await page.goto("/quiz.html");

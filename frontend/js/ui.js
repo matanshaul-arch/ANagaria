@@ -1,5 +1,6 @@
 // Shared UI: escaping, formatting, header/footer, modal, auth modal, front-elevation drawing and spec rows.
 import { api, auth } from "./api.js";
+import { HE } from "./strings.he.js";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Keeps "W × H × D" in reading order inside RTL text.
@@ -8,13 +9,13 @@ export const cm = (mm) => `${+(mm / 10).toFixed(1)}`;
 export const money = (n, cur = "ILS") => (n == null ? "—" : `${cur === "ILS" ? "₪" : cur + " "}${Number(n).toLocaleString("he-IL")}`);
 
 export const LABELS = {
-  category: { wardrobe: "ארון", walkin: "חדר ארונות" },
-  doors: { hinged: "דלתות ציר", sliding: "דלתות הזזה", none: "בלי דלתות" },
-  handle: { bar: "מוט שחור", knob: "כפתור פליז", push: "לחיצה" },
-  kind: { hang: "תלייה", shelves: "מדפים", drawers: "מגירות", combo: "תלייה + מגירות" },
-  template: { mixed: "משולב", hang: "בעיקר תלייה", shelves: "מדפים", drawers: "מגירות" },
+  category: { wardrobe: HE.panel8, walkin: HE.panel9 },
+  doors: { hinged: HE.ui1, sliding: HE.designer5, none: HE.surpriseUi1 },
+  handle: { bar: HE.ui2, knob: HE.ui3, push: HE.ui4 },
+  kind: { hang: HE.ui5, shelves: HE.designer64, drawers: HE.designer65, combo: HE.ui6 },
+  template: { mixed: HE.ui7, hang: HE.ui8, shelves: HE.designer64, drawers: HE.designer65 },
   status: {
-    SUBMITTED: "בבדיקת הנגר", REVISION_PENDING_CUSTOMER: "ממתין לאישורכם", PAYMENT_PENDING: "ממתין לתשלום", PAID: "שולם · בייצור",
+    SUBMITTED: HE.account2, REVISION_PENDING_CUSTOMER: HE.account3, PAYMENT_PENDING: HE.ui9, PAID: HE.ui10,
   },
 };
 
@@ -57,14 +58,14 @@ export function mountA11y() {
     const skip = document.createElement("a");
     skip.className = "skip";
     skip.href = "#main";
-    skip.textContent = "דילוג לתוכן הראשי";
+    skip.textContent = HE.ui11;
     skip.addEventListener("click", (e) => { e.preventDefault(); main?.focus(); });
     document.body.prepend(skip);
   }
   document.querySelectorAll("[data-a11y]").forEach((b) => { b.onclick = () => a11yMenu(); });
 }
 
-export const a11yButton = (cls = "btn sm") => `<button class="${cls} a11y-btn" type="button" data-a11y>${A11Y_ICON}<span>נגישות</span></button>`;
+export const a11yButton = (cls = "btn sm") => `<button class="${cls} a11y-btn" type="button" data-a11y>${A11Y_ICON}<span>${HE.ui12}</span></button>`;
 
 function readPrefs() { try { return JSON.parse(localStorage.getItem("a11y") || "{}"); } catch { return {}; } }
 
@@ -72,15 +73,15 @@ function readPrefs() { try { return JSON.parse(localStorage.getItem("a11y") || "
 export function a11yMenu() {
   const p = readPrefs();
   const size = p.size || "1";
-  const sizes = [["1", "רגיל"], ["1.15", "גדול"], ["1.3", "גדול מאוד"]];
-  return modal(`<div class="a11y-menu"><h2>הגדרות נגישות</h2>
-    <fieldset><legend>גודל טקסט</legend><div class="seg" role="group">
+  const sizes = [["1", HE.chat2], ["1.15", HE.ui13], ["1.3", HE.ui14]];
+  return modal(`<div class="a11y-menu"><h2>${HE.ui15}</h2>
+    <fieldset><legend>${HE.ui16}</legend><div class="seg" role="group">
       ${sizes.map(([v, l]) => `<button type="button" data-size="${v}" aria-pressed="${v === size}">${l}</button>`).join("")}</div></fieldset>
-    <fieldset><legend>תצוגה</legend>
-      <label class="switch"><input type="checkbox" data-pref="contrast" ${p.contrast ? "checked" : ""}> ניגודיות גבוהה</label>
-      <label class="switch"><input type="checkbox" data-pref="calm" ${p.calm ? "checked" : ""}> עצירת אנימציות</label></fieldset>
-    <p class="small">ההגדרות נשמרות בדפדפן הזה. <a href="accessibility.html">הצהרת הנגישות ופנייה בנושא נגישות</a></p>
-    <button class="btn primary" type="button" data-close>סגירה</button></div>`, (el, close) => {
+    <fieldset><legend>${HE.admin56}</legend>
+      <label class="switch"><input type="checkbox" data-pref="contrast" ${p.contrast ? "checked" : ""}> ${HE.ui17}</label>
+      <label class="switch"><input type="checkbox" data-pref="calm" ${p.calm ? "checked" : ""}> ${HE.ui18}</label></fieldset>
+    <p class="small">${HE.ui19} <a href="accessibility.html">${HE.ui20}</a></p>
+    <button class="btn primary" type="button" data-close>${HE.designer46}</button></div>`, (el, close) => {
     const save = (patch) => {
       const next = { ...readPrefs(), ...patch };
       try { localStorage.setItem("a11y", JSON.stringify(next)); } catch { /* still applied for this page */ }
@@ -93,7 +94,7 @@ export function a11yMenu() {
     el.querySelectorAll("[data-size]").forEach((b) => b.addEventListener("click", () => {
       el.querySelectorAll("[data-size]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       save({ size: b.dataset.size });
-      announce(`גודל טקסט: ${b.textContent}`);
+      announce(`${HE.ui21} ${b.textContent}`);
     }));
     el.querySelectorAll("[data-pref]").forEach((c) => c.addEventListener("change", () => save({ [c.dataset.pref]: c.checked })));
     el.querySelector("[data-close]").addEventListener("click", () => close(null));
@@ -106,13 +107,13 @@ export function header(active) {
   const el = document.createElement("header");
   el.className = "site-head";
   el.innerHTML = `<div class="wrap">
-    <a class="logo" href="index.html">${LOGO}<span>הנגריה</span></a>
-    <nav aria-label="ראשי">${link("catalog.html", "catalog", "קטלוג")}${link("designer.html?category=wardrobe", "design", "עיצוב ארון")}
-      ${link("start.html", "start", "איך מתחילים")}${link("start.html#how", "how", "איך זה עובד")}${link("account.html", "account", "האזור האישי")}
-      ${user?.role === "admin" ? link("admin.html", "admin", "ניהול") : ""}</nav>
+    <a class="logo" href="index.html">${LOGO}<span>${HE.shareImage4}</span></a>
+    <nav aria-label="${HE.ui27}">${link("catalog.html", "catalog", HE.admin2)}${link("designer.html?category=wardrobe", "design", HE.ui22)}
+      ${link("start.html", "start", HE.ui23)}${link("start.html#how", "how", HE.ui24)}${link("account.html", "account", HE.account33)}
+      ${user?.role === "admin" ? link("admin.html", "admin", HE.ui25) : ""}</nav>
     ${a11yButton()}
-    ${user ? `<span class="small">${esc(user.name)}</span><button class="btn sm" data-logout>יציאה</button>`
-           : `<button class="btn sm" data-login>כניסה</button>`}</div>`;
+    ${user ? `<span class="small">${esc(user.name)}</span><button class="btn sm" data-logout>${HE.ui26}</button>`
+           : `<button class="btn sm" data-login>${HE.account37}</button>`}</div>`;
   el.querySelector("[data-logout]")?.addEventListener("click", () => { auth.clear(); location.reload(); });
   el.querySelector("[data-login]")?.addEventListener("click", async () => { if (await authModal("login")) location.reload(); });
   document.body.prepend(el);
@@ -122,7 +123,7 @@ export function header(active) {
 export function footer() {
   const el = document.createElement("footer");
   el.className = "site-foot";
-  el.innerHTML = `<div class="wrap">הנגריה · [שם העסק, טלפון וכתובת ייקבעו בהמשך] · המחירים באתר לדוגמה בלבד · <a href="accessibility.html">הצהרת נגישות</a></div>`;
+  el.innerHTML = `<div class="wrap">${HE.ui28} <a href="accessibility.html">${HE.ui29}</a></div>`;
   document.body.append(el);
 }
 
@@ -156,19 +157,19 @@ export function modal(html, build) {
 
 /** Registration or login. reason: "save" | "submit" | "login". Resolves with the user or null. */
 export function authModal(reason) {
-  const title = { save: "הרשמה ושמירה", submit: "הרשמה ושליחה", login: "כניסה" }[reason];
+  const title = { save: HE.ui30, submit: HE.ui31, login: HE.account37 }[reason];
   return modal(`<h2 id="auth-title">${title}</h2>
-    <p class="small">${reason === "login" ? "התחברו כדי לראות עיצובים והזמנות." : "כדי לשמור או לשלוח צריך חשבון. העיצוב שלכם נשמר."}</p>
-    <div class="seg" style="margin-bottom:16px"><button type="button" data-mode="register" aria-pressed="${reason !== "login"}">הרשמה</button>
-      <button type="button" data-mode="login" aria-pressed="${reason === "login"}">יש לי חשבון</button></div>
+    <p class="small">${reason === "login" ? HE.ui32 : HE.ui33}</p>
+    <div class="seg" style="margin-bottom:16px"><button type="button" data-mode="register" aria-pressed="${reason !== "login"}">${HE.ui34}</button>
+      <button type="button" data-mode="login" aria-pressed="${reason === "login"}">${HE.ui35}</button></div>
     <form novalidate>
-      <div class="field" data-reg><label for="a-name">שם</label><input id="a-name" name="name" autocomplete="name" required minlength="2"></div>
-      <div class="field"><label for="a-email">אימייל</label><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" required></div>
-      <div class="field" data-reg><label for="a-phone">טלפון</label><input id="a-phone" name="phone" type="tel" dir="ltr" autocomplete="tel" required></div>
-      <div class="field"><label for="a-pass">סיסמה</label><input id="a-pass" name="password" type="password" dir="ltr" autocomplete="current-password" required minlength="8">
-        <span class="help" data-reg>לפחות 8 תווים</span></div>
+      <div class="field" data-reg><label for="a-name">${HE.admin45}</label><input id="a-name" name="name" autocomplete="name" required minlength="2"></div>
+      <div class="field"><label for="a-email">${HE.admin46}</label><input id="a-email" name="email" type="email" dir="ltr" autocomplete="email" required></div>
+      <div class="field" data-reg><label for="a-phone">${HE.admin47}</label><input id="a-phone" name="phone" type="tel" dir="ltr" autocomplete="tel" required></div>
+      <div class="field"><label for="a-pass">${HE.ui36}</label><input id="a-pass" name="password" type="password" dir="ltr" autocomplete="current-password" required minlength="8">
+        <span class="help" data-reg>${HE.ui37}</span></div>
       <p class="alert" role="alert" hidden></p>
-      <div style="display:flex;gap:10px"><button class="btn primary" type="submit">${title}</button><button class="btn" type="button" data-cancel>ביטול</button></div>
+      <div style="display:flex;gap:10px"><button class="btn primary" type="submit">${title}</button><button class="btn" type="button" data-cancel>${HE.designer13}</button></div>
     </form>`, (el, close) => {
     let mode = reason === "login" ? "login" : "register";
     const sync = () => {
@@ -188,7 +189,7 @@ export function authModal(reason) {
         close(res.user);
       } catch (err) {
         errBox.hidden = false;
-        errBox.textContent = err.body?.fields?.length ? "בדקו את השדות: שם, אימייל תקין, טלפון וסיסמה של 8 תווים לפחות." : err.message;
+        errBox.textContent = err.body?.fields?.length ? HE.ui38 : err.message;
       }
     });
     sync();
@@ -220,27 +221,27 @@ export function elevationSVG(data, { width = 260, mark = [] } = {}) {
         const sy = top + ((y - top) * s) / (c.shelves + 1);
         body += `<line x1="${cx}" y1="${sy}" x2="${cx + cw}" y2="${sy}" stroke="var(--ink)" stroke-width="12"/>`;
       }
-      if (changed) body += `<text x="${cx + cw / 2}" y="${H / 2}" font-size="120" text-anchor="middle" fill="var(--grt)">שונה</text>`;
+      if (changed) body += `<text x="${cx + cw / 2}" y="${H / 2}" font-size="120" text-anchor="middle" fill="var(--grt)">${HE.catalog30}</text>`;
     });
     x += w.width + gap;
   });
   const vb = `${-pad} ${-pad} ${total + 2 * pad} ${H + 2 * pad}`;
-  const label = `${LABELS.category[data.category]} ${data.walls.map((w) => cm(w.width)).join("+")}×${cm(H)} ס״מ`;
+  const label = `${LABELS.category[data.category]} ${data.walls.map((w) => cm(w.width)).join("+")}×${cm(H)} ${HE.apprentice2}`;
   return `<svg viewBox="${vb}" width="${width}" role="img" aria-label="${esc(label)}">${body}</svg>`;
 }
 
 /** Specification rows [label, value] for tables and diffs. materials: code → name. */
 export function specRows(data, materials = {}) {
   const rows = [
-    ["סוג", LABELS.category[data.category]],
-    ["מידות (רוחב × גובה × עומק)", `${ltr(`${data.walls.map((w) => cm(w.width)).join(" + ")} × ${cm(data.height)} × ${cm(data.depth)}`)} ס״מ`],
-    ["חומר", materials[data.material] || data.material],
-    ["דלתות", LABELS.doors[data.doors] + (data.mirror && data.doors !== "none" ? " + דלת מראה" : "")],
+    [HE.catalog1, LABELS.category[data.category]],
+    [HE.catalog23, `${ltr(`${data.walls.map((w) => cm(w.width)).join(" + ")} × ${cm(data.height)} × ${cm(data.depth)}`)} ${HE.apprentice2}`],
+    [HE.admin38, materials[data.material] || data.material],
+    [HE.catalog5, LABELS.doors[data.doors] + (data.mirror && data.doors !== "none" ? HE.ui39 : "")],
   ];
-  if (data.doors !== "none") rows.push(["ידיות", LABELS.handle[data.handle]]);
+  if (data.doors !== "none") rows.push([HE.panel29, LABELS.handle[data.handle]]);
   data.walls.forEach((w, wi) => w.cells.forEach((c, ci) => {
-    const where = data.walls.length > 1 ? `קיר ${wi + 1}, תא ${ci + 1}` : `תא ${ci + 1}`;
-    rows.push([where, `${LABELS.kind[c.kind]} · ${c.shelves} מדפים · ${c.drawers} מגירות`]);
+    const where = data.walls.length > 1 ? `${HE.chat26} ${wi + 1}, ${HE.designer76} ${ci + 1}` : `${HE.designer76} ${ci + 1}`;
+    rows.push([where, `${LABELS.kind[c.kind]} · ${c.shelves} ${HE.ui40} ${c.drawers} ${HE.designer65}`]);
   }));
   return rows;
 }
@@ -252,7 +253,7 @@ export function specTable(rows, changed = new Set()) {
 export function priceLines(quote) {
   if (!quote) return "";
   return `<table class="spec">${quote.lines.map((l) => `<tr><th scope="row">${esc(l.label)}</th><td class="price">${money(l.amount, quote.currency)}</td></tr>`).join("")}
-    <tr><th scope="row">סה״כ</th><td class="price"><strong>${money(quote.total, quote.currency)}</strong></td></tr></table>`;
+    <tr><th scope="row">${HE.panel51}</th><td class="price"><strong>${money(quote.total, quote.currency)}</strong></td></tr></table>`;
 }
 
 export async function materialNames() {

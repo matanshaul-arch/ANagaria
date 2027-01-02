@@ -1,9 +1,10 @@
 // Time machine (task 30): every saved version on a timeline. It only changes what is drawn, never the design.
 import { announce, toast } from "./ui.js";
 import { focusTool } from "./tools-menu.js";
+import { HE } from "./strings.he.js";
 
 const STEP_MS = 700;
-const SOURCES = { create: "השרטוט הראשון", agent: "שינוי של נועה", admin: "שינוי של הנגר", partner: "שינוי של שותף לעיצוב" };
+const SOURCES = { create: HE.timemachine1, agent: HE.timemachine2, admin: HE.timemachine3, partner: HE.timemachine4 };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("a11y-calm");
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -24,7 +25,7 @@ export function createTimeMachine({ viewer, load, before, render }) {
     const v = versions[index];
     range.value = String(index);
     const when = new Date(v.created_at).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
-    label.textContent = `גרסה ${v.version} · ${when}` + (SOURCES[v.source] ? ` · ${SOURCES[v.source]}` : "");
+    label.textContent = `${HE.account7} ${v.version} · ${when}` + (SOURCES[v.source] ? ` · ${SOURCES[v.source]}` : "");
     range.setAttribute("aria-valuetext", label.textContent);
     render();
     if (sparkles && !calm()) { dust.hidden = false; dust.classList.remove("on"); void dust.offsetWidth; dust.classList.add("on"); }
@@ -34,7 +35,7 @@ export function createTimeMachine({ viewer, load, before, render }) {
   function pause() {
     clearInterval(timer);
     timer = null;
-    play.textContent = "נגן";
+    play.textContent = HE.timemachine5;
   }
 
   async function open() {
@@ -85,9 +86,9 @@ export function createTimeMachine({ viewer, load, before, render }) {
   function playFromStart() {
     if (timer) return pause();
     if (index === versions.length - 1) show(0);
-    play.textContent = "עצור";
+    play.textContent = HE.timemachine6;
     timer = setInterval(() => {
-      if (index >= versions.length - 1) { pause(); return announce("הגענו להווה"); }
+      if (index >= versions.length - 1) { pause(); return announce(HE.timemachine7); }
       show(index + 1);
     }, STEP_MS);
   }
@@ -105,12 +106,12 @@ export function createTimeMachine({ viewer, load, before, render }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
       release(mine);
-      toast("הסרטון נשמר");
+      toast(HE.timemachine8);
     };
     const exit = bar.querySelector("[data-exit]");
     exit.focus();  // the pressed button is about to be disabled
     recording(true);
-    announce("מקליטים את הסרטון");
+    announce(HE.timemachine9);
     try {
       show(0);
       mine.start();
@@ -119,7 +120,7 @@ export function createTimeMachine({ viewer, load, before, render }) {
         await wait(i === versions.length - 1 ? STEP_MS * 2 : STEP_MS);
       }
     } catch {
-      toast("לא הצלחנו להקליט סרטון בדפדפן הזה");
+      toast(HE.timemachine10);
       mine.onstop = null;
     }
     if (recorder !== mine) return;  // closed meanwhile, and maybe a new recording has begun

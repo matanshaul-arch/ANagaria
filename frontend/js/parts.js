@@ -1,6 +1,7 @@
 // Task 34: where each board of the cut list sits in the wardrobe. Pure, so it is tested with node.
 // The positions mirror the drawing in viewer3d.js; the codes come from backend/app/cutlist.py.
 import { cellHeights, cellWidth, doorCount } from "./geometry.js";
+import { HE } from "./strings.he.js";
 
 /** Every board of a cut list, one entry each, in the order a person reads the wardrobe: wall, cell, kind. */
 export function allPieces(cut) {
@@ -52,14 +53,14 @@ export const isDrawerPart = (p) => p.kind.startsWith("drawer_");
 /** "Where is it?" in words, for the screen and for a screen reader. */
 export function describe(data, p) {
   const words = [];
-  if (data.walls.length > 1) words.push(`קיר ${p.wall + 1}`);
-  if (p.cell !== null) words.push(`תא ${p.cell + 1} משמאל`);
+  if (data.walls.length > 1) words.push(`${HE.chat26} ${p.wall + 1}`);
+  if (p.cell !== null) words.push(`${HE.designer76} ${p.cell + 1} ${HE.parts1}`);
   const nth = p.index + 1;
   const at = {
-    side: p.index ? "בצד ימין של הארון" : "בצד שמאל של הארון", top: "למעלה", bottom: "למטה", back: "מאחור",
-    partition: `בין תא ${nth} לתא ${nth + 1}`, shelf: `מדף ${nth} מלמטה`, door: `דלת ${nth} משמאל`,
+    side: p.index ? HE.parts2 : HE.parts3, top: HE.parts4, bottom: HE.parts5, back: HE.parts6,
+    partition: `${HE.parts7} ${nth} ${HE.parts8} ${nth + 1}`, shelf: `${HE.gameData4} ${nth} ${HE.parts9}`, door: `${HE.parts10} ${nth} ${HE.parts1}`,
   }[p.kind];
-  const side = { drawer_front: "חזית", drawer_left: "צד שמאל", drawer_right: "צד ימין", drawer_back: "גב", drawer_bottom: "תחתית" }[p.kind];
-  words.push(at ?? `מגירה ${nth} מלמטה, ${side}`);
+  const side = { drawer_front: HE.parts11, drawer_left: HE.parts12, drawer_right: HE.parts13, drawer_back: HE.parts14, drawer_bottom: HE.parts15 }[p.kind];
+  words.push(at ?? `${HE.openings3} ${nth} ${HE.parts16} ${side}`);
   return words.join(", ");
 }

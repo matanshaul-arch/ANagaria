@@ -1,9 +1,10 @@
 // The wand (task 27): point at a cell to light it, hold to step closer and read what is in it. Display only.
 import * as THREE from "three";
 import { cellWidth } from "./geometry.js";
+import { HE } from "./strings.he.js";
 
 const GOLD = 0xe0a52b, BAR = 0.024, GLIDE_MS = 900;
-const KINDS = { hang: "תלייה", shelves: "מדפים", drawers: "מגירות", combo: "תלייה ומגירות" };
+const KINDS = { hang: HE.ui5, shelves: HE.designer64, drawers: HE.designer65, combo: HE.wand1 };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("a11y-calm");
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 const same = (a, b) => a && b && a.wall === b.wall && a.cell === b.cell;
@@ -11,8 +12,8 @@ const same = (a, b) => a && b && a.wall === b.wall && a.cell === b.cell;
 /** The words on the card, from the design itself. */
 export function describeCell(data, { wall, cell }) {
   const it = data.walls[wall].cells[cell], width = Math.round(cellWidth(data.walls[wall]) / 10);
-  const title = data.walls.length > 1 ? `קיר ${wall + 1}, תא ${cell + 1}` : `תא ${cell + 1}`;
-  return { title, lines: [KINDS[it.kind] ?? it.kind, `מדפים: ${it.shelves}`, `מגירות: ${it.drawers}`, `רוחב: ${width} ס״מ`] };
+  const title = data.walls.length > 1 ? `${HE.chat26} ${wall + 1}, ${HE.designer76} ${cell + 1}` : `${HE.designer76} ${cell + 1}`;
+  return { title, lines: [KINDS[it.kind] ?? it.kind, `${HE.wand2} ${it.shelves}`, `${HE.wand3} ${it.drawers}`, `${HE.wand4} ${width} ${HE.apprentice2}`] };
 }
 
 /** A golden frame around the opening of a cell, placed over the viewer's click target. */
@@ -34,7 +35,7 @@ const dispose = (group) => group?.traverse((o) => { o.geometry?.dispose(); o.mat
 export function createWand(viewer, stage, { data, announce, onSelect }) {
   const card = document.createElement("div");
   card.className = "wand-card";
-  const close = Object.assign(document.createElement("button"), { type: "button", className: "btn sm", textContent: "סגירה" });
+  const close = Object.assign(document.createElement("button"), { type: "button", className: "btn sm", textContent: HE.designer46 });
   let hover = null, selected = null, frames = [], hidden = [], frame = null;
 
   const hitOf = (cell) => cell && (viewer.hits || []).find((h) => same(h.userData.cell, cell));

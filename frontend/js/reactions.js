@@ -1,10 +1,11 @@
 // Friends vote (task 31): picking an emoji on the shared page, and showing the counts to the owner.
 import { announce, toast } from "./ui.js";
+import { HE } from "./strings.he.js";
 
-export const EMOJI = { heart: ["❤️", "אהבתי"], fire: ["🔥", "אש"], think: ["🤔", "מתלבטים"] };
+export const EMOJI = { heart: ["❤️", HE.reactions1], fire: ["🔥", HE.reactions2], think: ["🤔", HE.reactions3] };
 const POLL_MS = 15_000;
 
-const cellName = (wall, cell, walls) => (walls > 1 ? `קיר ${wall + 1}, ` : "") + `תא ${cell + 1}`;
+const cellName = (wall, cell, walls) => (walls > 1 ? `${HE.chat26} ${wall + 1}, ` : "") + `${HE.designer76} ${cell + 1}`;
 
 // A random id for this browser, so one cell takes one reaction from it. Nothing about the person.
 // Storage can be blocked by the browser; voting still works, it is just not remembered.
@@ -56,14 +57,14 @@ export function createVoting({ base, token, data }) {
       response = await fetch(`${base}/api/v1/shared-designs/reactions`, { method: "POST", referrerPolicy: "no-referrer",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, voter: voterId(), ...selected, emoji: next }) });
-    } catch { status.textContent = "אין חיבור לשרת. נסו שוב."; return; }
+    } catch { status.textContent = HE.reactions4; return; }
     if (!response.ok) {
-      status.textContent = (await response.json().catch(() => ({}))).message || "התגובה לא נשמרה. נסו שוב.";
+      status.textContent = (await response.json().catch(() => ({}))).message || HE.reactions5;
       return;
     }
     if (next) mine[where] = next; else delete mine[where];
     store(key, JSON.stringify(mine));
-    status.textContent = next ? `התגובה נשמרה: ${EMOJI[next][1]}` : "התגובה בוטלה";
+    status.textContent = next ? `${HE.reactions6} ${EMOJI[next][1]}` : HE.reactions7;
     badges(next ? where : null);
     render();
   }
@@ -105,23 +106,23 @@ export function watchReactions({ viewer, walls, load, clear }) {
       wall: group[0].wall, cell: group[0].cell, moved: group[0].moved,
       old: group.every((r) => r.earlier === r.count),
       text: group.map((r) => `${EMOJI[r.emoji][0]} ${r.count}`).join("  "),
-      words: group.map((r) => `${EMOJI[r.emoji][1]}: ${r.count}` + (r.earlier ? ` (${r.earlier} על גרסה קודמת)` : "")).join(", "),
+      words: group.map((r) => `${EMOJI[r.emoji][1]}: ${r.count}` + (r.earlier ? ` (${r.earlier} ${HE.reactions8}` : "")).join(", "),
     }));
     viewer.setBadges(lines.filter((l) => !l.moved));  // a re-divided wardrobe: the number points elsewhere now
     list.replaceChildren(...lines.map((l) => Object.assign(document.createElement("li"), { textContent:
-      `${l.moved ? "בחלוקה קודמת, " : ""}${cellName(l.wall, l.cell, l.moved ? 2 : walls())}: ${l.words}` })));
+      `${l.moved ? HE.reactions9 : ""}${cellName(l.wall, l.cell, l.moved ? 2 : walls())}: ${l.words}` })));
     const now = rows.reduce((sum, r) => sum + r.count, 0);
     box.hidden = !now;
-    title.textContent = `תגובות מחברים (${now})`;
-    if (now > total) announce(`יש תגובות חדשות מחברים, ${now} בסך הכול`);
+    title.textContent = `${HE.reactions10}${now})`;
+    if (now > total) announce(`${HE.reactions11} ${now} ${HE.reactions12}`);
     total = now;
   }
 
   document.querySelector("#friends-clear").onclick = async () => {
-    if (!confirm("למחוק את כל התגובות? אי אפשר לשחזר אותן.")) return;
-    try { await clear(); } catch { toast("לא הצלחנו למחוק. נסו שוב."); return; }
+    if (!confirm(HE.reactions13)) return;
+    try { await clear(); } catch { toast(HE.reactions14); return; }
     await refresh();
-    announce("התגובות נמחקו");
+    announce(HE.reactions15);
   };
 
   const timer = setInterval(refresh, POLL_MS);

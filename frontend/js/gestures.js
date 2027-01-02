@@ -1,6 +1,7 @@
 // Hand control (task 27). The camera picture is processed in this browser only: it is never sent or saved.
 // The recognition library is downloaded only after the customer turns the camera on.
 // The first part is pure logic (no DOM), so it can be tested with `node --test`.
+import { HE } from "./strings.he.js";
 
 const LIBRARY = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -143,18 +144,18 @@ export function createHandControl(video, canvas, hooks) {
     stop();
     const me = (run = {});
     try {
-      hooks.status("מבקשים את המצלמה…");
+      hooks.status(HE.gestures1);
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
       if (run !== me) return stream.getTracks().forEach((t) => t.stop());
       me.stream = stream;
       video.srcObject = stream;
-      stream.getTracks().forEach((t) => { t.onended = () => { if (run === me) fail("המצלמה נותקה."); }; });
+      stream.getTracks().forEach((t) => { t.onended = () => { if (run === me) fail(HE.gestures2); }; });
       await video.play();
-      hooks.status("טוענים את זיהוי היד…");
+      hooks.status(HE.gestures3);
       const landmarker = await loadLandmarker();
       if (run !== me) return landmarker.close();
       me.landmarker = landmarker;
-      hooks.status("הראו יד למצלמה");
+      hooks.status(HE.gestures4);
       const tracker = createTracker();
       let seen = -1;
       const tick = () => {
@@ -168,16 +169,16 @@ export function createHandControl(video, canvas, hooks) {
           hooks.frame(tracker.update(hand, now, video.videoWidth / video.videoHeight));
           }
         } catch {
-          return fail("זיהוי היד נעצר. סגרו ונסו שוב.");
+          return fail(HE.gestures5);
         }
         me.raf = requestAnimationFrame(tick);
       };
       tick();
     } catch (err) {
       if (run !== me) return;
-      fail(err?.name === "NotAllowedError" ? "אין הרשאה למצלמה. אפשר להמשיך עם העכבר והמקלדת."
-        : err?.name === "NotFoundError" ? "לא נמצאה מצלמה במכשיר."
-        : "לא הצלחנו להפעיל את זיהוי היד. בדקו את החיבור ונסו שוב.");
+      fail(err?.name === "NotAllowedError" ? HE.gestures6
+        : err?.name === "NotFoundError" ? HE.gestures7
+        : HE.gestures8);
     }
   }
 
