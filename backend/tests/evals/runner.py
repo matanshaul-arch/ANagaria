@@ -14,7 +14,7 @@ from app import agent, services
 from app.db import SessionLocal
 
 CASES = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
-READ_ONLY = {"get_options", "get_order_status"}
+READ_ONLY = {"get_options", "get_order_status", "compare_designs"}
 # USD per million tokens for claude-opus-5-5 (platform.claude.com pricing, 2026-11).
 # shortcut: one model, fixed prices; update here when AI_MODEL or the price list changes
 PRICE_MODEL = "claude-opus-5-5"

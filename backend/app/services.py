@@ -81,6 +81,30 @@ def view(db: Session, conf: Configuration, guest_token: bool = False) -> dict:
     return out
 
 
+def preview(db: Session, conf: Configuration, op: str, args: dict) -> dict:
+    """The design after one operation, with its issues and quote. Nothing is written."""
+    try:
+        data = domain.dump(domain.apply_op(domain.parse(conf.data), op, args, active_rules(db, "constraints").data, material_codes(db)))
+    except domain.OpError as exc:
+        raise error(422, "invalid_change", str(exc)) from exc
+    return {"data": data, **evaluate(db, data)}
+
+
+def compare(db: Session, conf: Configuration, alternatives: list[dict]) -> dict:
+    """Evaluate two independent copies. No configuration or version is written."""
+    if len(alternatives) != 2:
+        raise error(422, "invalid_comparison", "נדרשות שתי חלופות")
+    options = []
+    for alternative in alternatives:
+        op, args = alternative["op"], alternative["args"]
+        if op not in {"set_appearance", "update_cell", "set_dimensions", "apply_template"}:
+            raise error(422, "invalid_comparison", "סוג שינוי לא נתמך")
+        options.append({"label": alternative["label"], "op": op, "args": args, **preview(db, conf, op, args)})
+    if options[0]["data"] == options[1]["data"]:
+        raise error(422, "invalid_comparison", "שתי החלופות זהות")
+    return {"version": conf.version, "options": options}
+
+
 def mutate(db: Session, conf: Configuration, expected_version: int, op: str, args: dict,
            actor: User | None, source: str) -> Configuration:
     return mutate_all(db, conf, expected_version, [(op, args)], actor, source)

@@ -25,6 +25,17 @@ class ChangeIn(BaseModel):
     expected_version: int = Field(ge=1)
     op: str = Field(max_length=40)
     args: dict[str, Any] = Field(default_factory=dict)
+    expected_total: float | None = None  # the price the customer saw when choosing; a different one is refused
+
+
+class Alternative(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    op: Literal["set_appearance", "update_cell", "set_dimensions", "apply_template"]
+    args: dict[str, Any]
+
+
+class CompareIn(BaseModel):
+    alternatives: list[Alternative] = Field(min_length=2, max_length=2)
 
 
 Count = Annotated[int, Field(ge=0, le=packing.MAX_ITEMS)]
@@ -120,6 +131,9 @@ def change(config_id: str, body: ChangeIn, user: User | None = Depends(optional_
            x_guest_token: str | None = Header(default=None), x_invite_token: str | None = Header(default=None),
            db: Session = Depends(get_db)):
     conf = services.load_config(db, config_id, user, x_guest_token, write=True, invite=x_invite_token)
+    if body.expected_total is not None and body.expected_version == conf.version:
+        if services.preview(db, conf, body.op, body.args)["quote"]["total"] != body.expected_total:
+            raise error(409, "stale_price", "המחיר השתנה. יש לבצע השוואה מחדש.")
     source = "admin" if user and user.role == "admin" and conf.owner_id != user.id else "manual"
     if not services.can_read(conf, user, x_guest_token):
         source = "partner"
@@ -144,6 +158,11 @@ def pack(config_id: str, body: PackIn, request: Request, user: User | None = Dep
     pack_limiter.check(client_ip(request))
     conf = services.load_config(db, config_id, user, x_guest_token, write=True)
     return services.suggest_packing(db, conf, body.expected_version, body.items)
+@router.post("/configurations/{config_id}/compare")
+def compare(config_id: str, body: CompareIn, user: User | None = Depends(optional_user),
+            x_guest_token: str | None = Header(default=None), db: Session = Depends(get_db)):
+    conf = services.load_config(db, config_id, user, x_guest_token, write=True)
+    return services.compare(db, conf, [a.model_dump() for a in body.alternatives])
 
 
 @router.post("/configurations/{config_id}/validate")

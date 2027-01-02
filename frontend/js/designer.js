@@ -7,7 +7,7 @@ import { listItems, verdict } from "./packing-text.js";
 import { renderPrice, renderStep, STEPS } from "./panel.js";
 import { MAX_CM, MIN_CM, parseHeight, reachList, reachOf, reachText, tooHigh } from "./reach.js";
 import { suggestionsFor } from "./suggestions.js";
-import { announce, authModal, esc, LOGO, modal, money, mountA11y, specRows, specTable, toast } from "./ui.js";
+import { announce, authModal, elevationSVG, esc, LOGO, modal, money, mountA11y, specRows, specTable, toast } from "./ui.js";
 import { maybeStartTour, startTour } from "./tour.js";
 import { cellParts, touchText } from "./openings.js";
 import { saveImage } from "./share-image.js";
@@ -155,6 +155,7 @@ async function start() {
       if (!cell) return viewer.clearSpotlight();
       viewer.spotlight(cell);
     },
+    onComparison: showComparison, previewDoors, canCompare: () => (!!orderMode || !S.view.locked) && !timeMachine.busy(),
   });
   if (partner) $("#chat").hidden = true;  // Noa costs money per message, so she stays with the owner
   if (!orderMode) {
@@ -167,6 +168,57 @@ async function start() {
     load: () => api(`/configurations/${S.view.id}/reactions`, { configId: S.view.id }),
     clear: () => api(`/configurations/${S.view.id}/reactions`, { method: "DELETE", configId: S.view.id }) });
   if (!orderMode && !view.locked && !partner) maybeStartTour();  // the tour introduces things a partner does not have
+}
+
+let previewing = false;
+async function previewDoors() {
+  if (previewing) return;  // a double click opens one dialog
+  previewing = true;
+  try {
+    await queue;
+    const comparison = await api(`/configurations/${S.view.id}/compare`, { method: "POST", configId: S.view.id,
+      body: { alternatives: [
+        { label: "דלתות הזזה", op: "set_appearance", args: { doors: "sliding" } },
+        { label: "ללא דלתות", op: "set_appearance", args: { doors: "none" } },
+      ] } });
+    await showComparison(comparison);
+  } catch (err) { toast(err.message); } finally { previewing = false; }
+}
+
+async function showComparison(comparison) {
+  // Noa's answer can arrive while another dialog or the tour is open: wait for it to close.
+  while (document.querySelector(".modal-back, .tour-back")) await new Promise((r) => setTimeout(r, 200));
+  const [a, b] = comparison.options;
+  const priced = a.quote.available && b.quote.available;
+  const diff = priced ? Math.abs(a.quote.total - b.quote.total) : null;
+  const cards = comparison.options.map((o, i) => {
+    const doors = o.data.doors, wood = S.options.materials.find((m) => m.code === o.data.material)?.color || "var(--oak)";
+    const panels = doors === "none" ? "" : `<div class="compare-doors ${doors}" aria-hidden="true">
+      ${Array.from({ length: o.data.walls.reduce((n, w) => n + w.cells.length, 0) }, () => "<i></i>").join("")}</div>`;
+    return `<article class="compare-card"><h3>${esc(o.label)}</h3>
+      <div class="compare-image" style="--wood:${esc(wood)}">${elevationSVG(o.data, { width: 300 })}${panels}</div>
+      <p class="price">${o.quote.available ? esc(money(o.quote.total, o.quote.currency)) : "מחיר לא זמין"}</p>
+      <dl>${specRows(o.data, S.materials).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>
+      ${o.issues.length ? `<p class="alert">${esc(o.issues.map(x => x.message).join(" · "))}</p>` : ""}
+      <button class="btn primary" data-choice="${i}" aria-label="בחירת חלופה: ${esc(o.label)}" ${o.issues.length ? "disabled" : ""}>בחירת חלופה</button></article>`;
+  }).join("");
+  const choice = await modal(`<div class="compare-head"><h2>השוואת עיצובים</h2><button class="btn sm" data-cancel>ביטול</button></div><p>העיצוב הנוכחי יישאר כפי שהוא עד לבחירה.</p>
+    <p>${priced ? `הפרש מחיר: ${esc(money(diff, a.quote.currency))}` : "לא ניתן לחשב הפרש מחיר כרגע"}</p>
+    <div class="compare-grid">${cards}</div>`, (el, close) => {
+    el.classList.add("compare-modal");
+    el.querySelector("[data-cancel]").onclick = () => close(null);
+    el.querySelectorAll("[data-choice]").forEach(btn => { btn.onclick = () => close(comparison.options[Number(btn.dataset.choice)]); });
+  });
+  if (!choice) return;
+  queue = queue.then(async () => {  // in the edit queue, so a panel edit cannot collide with it
+    try {
+      const view = await api(`/configurations/${S.view.id}`, { method: "PATCH", configId: S.view.id,
+        body: { expected_version: comparison.version, expected_total: choice.quote.total, op: choice.op, args: choice.args } });
+      set({ view });
+      toast("החלופה שנבחרה הוחלה על העיצוב");
+    } catch (err) { toast(err.message); await reload(); }
+  });
+  await queue;
 }
 
 // ---------- rendering ----------
