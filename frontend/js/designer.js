@@ -199,7 +199,7 @@ async function previewDoors() {
 
 async function showComparison(comparison) {
   // Noa's answer can arrive while another dialog or the tour is open: wait for it to close.
-  while (document.querySelector(".modal-back, .tour-back")) await new Promise((r) => setTimeout(r, 200));
+  while (document.querySelector(".modal-back, .tour-back") || timeMachine.busy()) await new Promise((r) => setTimeout(r, 200));
   const [a, b] = comparison.options;
   const priced = a.quote.available && b.quote.available;
   const diff = priced ? Math.abs(a.quote.total - b.quote.total) : null;
@@ -221,7 +221,7 @@ async function showComparison(comparison) {
     el.querySelector("[data-cancel]").onclick = () => close(null);
     el.querySelectorAll("[data-choice]").forEach(btn => { btn.onclick = () => close(comparison.options[Number(btn.dataset.choice)]); });
   });
-  if (!choice) return;
+  if (!choice || timeMachine.busy()) return;  // an older version on screen is not editable
   queue = queue.then(async () => {  // in the edit queue, so a panel edit cannot collide with it
     try {
       const view = await api(`/configurations/${S.view.id}`, { method: "PATCH", configId: S.view.id,
@@ -271,6 +271,7 @@ function render() {
   const focus = focusKey(document.activeElement);
   const { view, step } = S;
   if (pack && pack.version !== view.version) pack = null;
+  roomExport?.forget(view.version);
   const past = timeMachine.data();  // an older version on screen: display only, the design stays as it is
   $(".stage").classList.toggle("past", Boolean(past));
   const offer = !past && pack?.state === "offer" ? pack.plan : null;
@@ -927,7 +928,7 @@ $("#reach-btn").addEventListener("click", () => {
 reachCm.addEventListener("input", () => { reachCm.removeAttribute("aria-invalid"); showReach(); });
 reachCm.addEventListener("change", () => { if (reachCm.value !== "" || reachCm.validity.badInput) reachCm.setAttribute("aria-invalid", String(!parseHeight(reachCm.value))); });
 reachStool.addEventListener("click", () => { reachStool.setAttribute("aria-pressed", String(reachStool.getAttribute("aria-pressed") !== "true")); showReach(); });
-setupRoomExport({ getViewer: () => viewer, ready: () => queue });
+const roomExport = setupRoomExport({ getViewer: () => viewer, ready: () => queue });
 $("#fit-btn").addEventListener("click", () => viewer.fit());
 $("#photo-btn").addEventListener("click", async (e) => {
   if (!S.view) return;

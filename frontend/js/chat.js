@@ -59,7 +59,7 @@ export function createChat(root, hooks) {
     root.querySelector("#noa-rate").onchange = (e) => saveVoice({ rate: e.target.value });
     renderSuggest();
     wallPhoto.mount(root.querySelector(".wall-photo"));
-    root.querySelector("form").onsubmit = (e) => {
+    root.querySelector("form.composer").onsubmit = (e) => {
       e.preventDefault();
       const input = root.querySelector("#chat-in");
       if (input.value.trim()) send(input.value.trim());

@@ -37,3 +37,8 @@ phone.addEventListener("change", () => show(null, false));
 const syncChat = () => { buttons.chat.hidden = chat.hidden; };
 new MutationObserver(syncChat).observe(chat, { attributeFilter: ["hidden"] });
 syncChat();
+
+// Walking takes the whole screen and has no button for closing a sheet, so a sheet closes as the walk starts.
+const stage = $(".stage");
+new MutationObserver(() => { if (active && stage.classList.contains("walking")) show(null, false); })
+  .observe(stage, { attributeFilter: ["class"] });

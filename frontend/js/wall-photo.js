@@ -48,6 +48,11 @@ export function createWallPhoto(hooks) {
     const remove = container.querySelector("[data-clear]");
     if (remove) remove.onclick = () => { clear(); render(); };
     const form = container.querySelector("form");
+    // The chat re-renders this form on every message: keep what the customer typed, not the first estimate.
+    if (form) form.oninput = ({ target }) => {
+      if (target.name === "material") proposal.material = target.value;
+      else proposal.estimate[target.name] = target.value;
+    };
     if (form) form.onsubmit = async (e) => {
       e.preventDefault();
       const values = Object.fromEntries(new FormData(form));

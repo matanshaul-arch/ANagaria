@@ -16,6 +16,11 @@ test("תמונה, הצעה לעריכה, ושינוי רק אחרי אישור",
   await expect(page.locator(".photo-proposal")).toContainText("הערכה בלבד");
   await expect(width).toHaveValue("240");
   expect(await axeViolations(page)).toEqual([]);
+  // A correction survives the chat redrawing itself (here: collapsing and opening it).
+  await page.locator('.photo-proposal input[name="width_cm"]').fill("210");
+  await page.locator("#chat [data-collapse]").click();
+  await page.locator("#chat [data-expand]").click();
+  await expect(page.locator('.photo-proposal input[name="width_cm"]')).toHaveValue("210");
   await page.getByRole("button", { name: "אישור ושינוי העיצוב" }).click();
-  await expect(width).toHaveValue("200");
+  await expect(width).toHaveValue("210");
 });

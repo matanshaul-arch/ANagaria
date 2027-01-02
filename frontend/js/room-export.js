@@ -24,6 +24,7 @@ export function setupRoomExport({ getViewer, ready }) {
     let model;
     try {
       await ready();
+      getViewer().skipAssembly();  // the finished wardrobe, not parts still falling into place
       model = getViewer().exportModel();
       await work(model);
     } catch (err) {
@@ -45,7 +46,7 @@ export function setupRoomExport({ getViewer, ready }) {
   }
 
   const status = $("#ar-status"), quickLook = $("#ar-quicklook");
-  let quickLookUrl;
+  let quickLookUrl, made, current;
   $("#ar-start").addEventListener("click", (e) => withModel(e.currentTarget, async (model) => {
     if (quickLookUrl) URL.revokeObjectURL(quickLookUrl);
     quickLook.hidden = true;
@@ -53,6 +54,7 @@ export function setupRoomExport({ getViewer, ready }) {
       quickLookUrl = URL.createObjectURL(await usdz(model));
       quickLook.href = `${quickLookUrl}#allowsContentScaling=0`;
       quickLook.hidden = false;
+      made = current;
       status.textContent = HE.roomExport2;
     } else if (await navigator.xr?.isSessionSupported("immersive-ar")) {
       await startRoomPlacement(model, (message) => { status.textContent = message; });  // owns the model until the session ends
@@ -60,4 +62,14 @@ export function setupRoomExport({ getViewer, ready }) {
       status.textContent = HE.roomExport3;
     }
   }, () => { status.textContent = HE.roomExport4; }));
+
+  return {
+    /** Called on every render: a Quick Look file of an earlier design must not stay on offer. */
+    forget(version) {
+      current = version;
+      if (quickLook.hidden || made === version) return;
+      quickLook.hidden = true;
+      status.textContent = "";
+    },
+  };
 }
