@@ -562,6 +562,25 @@ export class Viewer {
 
   _endFlight() { this.flight?.end(); this.flight = null; }
 
+  /** A copy of the physical parts only, for export and AR (task 2): no labels, clothes, cat or selection volumes. */
+  exportModel() {
+    const copy = (object) => {
+      if (object.isMesh ? !object.userData.solid : !object.isGroup) return null;
+      const result = object.clone(false);
+      result.visible = true;
+      if (object.isMesh) {
+        result.material = object.material.clone();
+        result.material.visible = true;
+      }
+      for (const child of object.children) {
+        const part = copy(child);
+        if (part) result.add(part);
+      }
+      return result;
+    };
+    return copy(this.root);
+  }
+
   fit() {
     if (this.walk) return this._walkToStart();
     this._releaseCamera();

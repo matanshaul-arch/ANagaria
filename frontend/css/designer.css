@@ -82,6 +82,8 @@ body.designer { height: 100vh; overflow: hidden; display: grid; grid-template-ro
 .build-stage[hidden] { display: none; }
 /* Walking inside: only the tools that make sense there, and buttons for those who do not drag. */
 #walk-btn[hidden], #magic-btn[hidden], .walk-pad[hidden] { display: none; }
+.stage.walking .more-group[data-group="room"] { display: none; }
+#ar-quicklook[hidden] { display: none; }
 .stage.walking :is(#build-btn, #fit-btn, #photo-btn, #reach-btn, #spark-btn, #hands-btn, .reach) { display: none; }
 .walk-pad { pointer-events: auto; justify-self: end; display: grid; grid-template-columns: repeat(3, 48px); gap: 6px; }
 .walk-pad button { width: 48px; height: 48px; border: 1px solid var(--ctl); border-radius: var(--r-tile); background: var(--bg); color: var(--ink);

@@ -11,6 +11,7 @@ import { announce, authModal, elevationSVG, esc, LOGO, modal, money, mountA11y, 
 import { maybeStartTour, startTour } from "./tour.js";
 import { cellParts, touchText } from "./openings.js";
 import { saveImage } from "./share-image.js";
+import { setupRoomExport } from "./room-export.js";
 import { createSounds, soundsOf } from "./sounds.js";
 import { setupSurprise } from "./surprise-ui.js";
 import { createTogether, takeInvite } from "./together.js";
@@ -917,6 +918,7 @@ $("#reach-btn").addEventListener("click", () => {
 reachCm.addEventListener("input", () => { reachCm.removeAttribute("aria-invalid"); showReach(); });
 reachCm.addEventListener("change", () => { if (reachCm.value !== "" || reachCm.validity.badInput) reachCm.setAttribute("aria-invalid", String(!parseHeight(reachCm.value))); });
 reachStool.addEventListener("click", () => { reachStool.setAttribute("aria-pressed", String(reachStool.getAttribute("aria-pressed") !== "true")); showReach(); });
+setupRoomExport({ getViewer: () => viewer, ready: () => queue });
 $("#fit-btn").addEventListener("click", () => viewer.fit());
 $("#photo-btn").addEventListener("click", async (e) => {
   if (!S.view) return;
