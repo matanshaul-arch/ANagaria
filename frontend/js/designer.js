@@ -61,7 +61,9 @@ function change(op, args) {
       toast(err.message);
       if (err.status === 409) await reload();
       else render();  // restore inputs to the server's values
+      return false;
     }
+    return true;
   });
   return queue;
 }
@@ -153,6 +155,12 @@ async function start() {
   S = { ...S, options, view, visited, materials: Object.fromEntries(options.materials.map((m) => [m.code, m.name])) };
   chat = createChat($("#chat"), {
     getConfig: () => S.view, beforeSend: () => queue, onConfig: (view) => set({ view }), reload,
+    materials: () => S.options.materials, constraints: () => S.options.constraints,
+    applyPhoto: async ({ width_cm, height_cm, depth_cm, material }) => {  // only after the customer confirmed (task 6)
+      if (!(await change("set_dimensions", { width: Math.round(width_cm * 10), height: Math.round(height_cm * 10),
+        depth: Math.round(depth_cm * 10), wall: 0 }))) throw new Error("עדכון המידות נכשל.");
+      if (material && !(await change("set_appearance", { material }))) throw new Error("המידות עודכנו אך עדכון החומר נכשל.");
+    },
     selected: () => S.selected, suggestions, command, blocked: () => timeMachine.busy(),
     onFocus: (cell) => {
       if (!cell) return viewer.clearSpotlight();

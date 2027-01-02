@@ -33,6 +33,7 @@ ADMIN_PASSWORD = _env("ADMIN_PASSWORD")
 AI_MODEL = _env("AI_MODEL", "claude-opus-5-5")
 AI_EFFORT = _env("AI_EFFORT", "medium")
 AI_ENABLED = _env("AI_ENABLED", "true") == "true"
+WALL_PHOTO_DEMO = IS_DEV and _env("WALL_PHOTO_DEMO", "false") == "true"
 AI_MAX_TOOL_ROUNDS = int(_env("AI_MAX_TOOL_ROUNDS", "6"))
 # Requests per minute per client IP on the agent endpoint. Real quota is TBD (T16).
 AI_RATE_PER_MINUTE = int(_env("AI_RATE_PER_MINUTE", "12"))
