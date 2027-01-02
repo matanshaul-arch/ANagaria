@@ -26,7 +26,8 @@
     <button class="btn sm a11y-btn" type="button" data-a11y aria-label="הגדרות נגישות">נגישות</button>
   </header>
   <main class="d-main">
-    <section class="panel" aria-label="שליטה">
+    <section class="panel" id="designer-panel" aria-label="שליטה">
+      <div class="mobile-sheet-head"><strong>הגדרות הארון</strong><button type="button" class="btn sm" id="mobile-panel-close">סגירה</button></div>
       <div class="panel-body" id="panel"><p class="muted">טוען…</p></div>
       <div class="panel-foot" id="price"></div>
     </section>
@@ -167,6 +168,11 @@
     </section>
     <aside class="chat" id="chat" aria-label="נועה, העוזרת הדיגיטלית"></aside>
   </main>
+  <div class="mobile-actions" role="group" aria-label="כלי מעצב בטלפון">
+    <button type="button" class="btn primary" id="mobile-panel-toggle" aria-controls="designer-panel" aria-expanded="false">הגדרות הארון</button>
+    <button type="button" class="btn" id="mobile-chat-toggle" aria-controls="chat" aria-expanded="false">נועה</button>
+  </div>
   <script type="module" src="js/designer.js"></script>
+  <script type="module" src="js/mobile-designer.js"></script>
 </body>
 </html>

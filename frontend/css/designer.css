@@ -252,23 +252,34 @@ html.a11y-calm .day-spark { display: none; }
 .sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
 .sparks span { position: absolute; color: #ffc440; text-shadow: 0 0 10px #e0a52b; opacity: 0; animation: spark .9s ease-out 2; }
 @keyframes spark { 0% { opacity: 0; transform: scale(.2) rotate(0); } 45% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4) rotate(90deg); } }
-/* Narrow screens (a partner usually joins from a phone): the wardrobe first, then the panel, then Noa; the page scrolls. */
+/* Phones (task 12): the wardrobe fills the screen; the panel and Noa are bottom sheets. The desktop layout is unchanged. */
+.mobile-actions, .mobile-sheet-head { display: none; }
 @media (max-width: 820px) {
-  body.designer { height: auto; overflow: visible; display: block; }
+  body.designer { height: auto; overflow: visible; display: block; padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .d-head { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .stepper { order: 1; flex: 1 0 100%; justify-content: flex-start; overflow-x: auto; padding: 4px; }
   .stepper button { flex: none; }
-  .d-main { flex-direction: column; }
-  .stage { order: -1; flex: none; height: 60vh; height: 60svh; min-height: 380px; }
+  .d-main { display: block; }
+  .stage { height: calc(100vh - 265px); height: calc(100svh - 265px); min-height: 380px; }
   .stage-top { top: 8px; inset-inline: 8px; gap: 6px; grid-template-columns: minmax(0, 1fr); }
   .stage .tools { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 4px; max-width: 100%; }
   .stage .tools > * { flex: none; white-space: nowrap; }
   .stage .hint { display: none; }
-  .panel, .chat { width: 100%; border-inline: 0; border-top: 1px solid var(--ln); }
-  .panel-body { overflow: visible; padding: 16px; }
-  .panel-foot { padding: 12px 16px; }
-  .chat { height: 70vh; }
-  .chat.collapsed { width: 100%; height: auto; padding: 12px; }
+  .panel, .chat { display: none; position: fixed; z-index: 25; inset-inline: 0; bottom: calc(61px + env(safe-area-inset-bottom, 0px));
+    width: 100%; height: min(65vh, 580px); height: min(65dvh, 580px); background: var(--bg); border: 1px solid var(--ln);
+    border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgb(0 0 0 / .18); overflow: hidden; }
+  .mobile-panel-open .panel, .mobile-chat-open .chat:not([hidden]) { display: flex; }
+  .chat.collapsed { width: 100%; padding: 12px; align-items: stretch; }
+  .chat .chat-head [data-collapse] { display: none; }
+  .mobile-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--ln); }
+  .panel-body { overflow: auto; padding: 16px; }
+  .panel-foot { padding: 10px 16px; }
+  .panel-foot .lines { max-height: 72px; overflow: auto; }
+  .mobile-actions { display: flex; position: fixed; z-index: 26; inset-inline: 0; bottom: 0; gap: 8px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--ln); }
+  .mobile-actions .btn { flex: 1; }
+  .mobile-actions .btn[hidden] { display: none; }
+  body:has(.stage.walking) .mobile-actions { display: none; }
 }
 
 /* Time machine (task 30): the history controls sit in the stack at the bottom of the stage. */

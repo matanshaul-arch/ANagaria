@@ -24,7 +24,7 @@ test.describe("מבקר חדש", () => {
     await expect(dialog(page)).toHaveCount(0);
 
     await page.reload();
-    await page.locator("#panel h1").waitFor();
+    await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
     await expect(dialog(page)).toHaveCount(0);
   });
 
@@ -34,14 +34,14 @@ test.describe("מבקר חדש", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
     await page.reload();
-    await page.locator("#panel h1").waitFor();
+    await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
     await expect(dialog(page)).toHaveCount(0);
   });
 });
 
 test("חוזרים לסיור מהכפתור, והפוקוס נשאר בכרטיס ומוחזר בסגירה", async ({ page }) => {
   await page.goto(URL);
-  await page.locator("#panel h1").waitFor();
+  await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
   await expect(dialog(page)).toHaveCount(0);
 
   const btn = page.getByRole("button", { name: "סיור מודרך" });
@@ -64,7 +64,7 @@ test("חוזרים לסיור מהכפתור, והפוקוס נשאר בכרטי
 
 test("לחיצה על הרקע לא משחררת את הפוקוס לדף, ו-Escape עדיין סוגר", async ({ page }) => {
   await page.goto(URL);
-  await page.locator("#panel h1").waitFor();
+  await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
   await page.getByRole("button", { name: "סיור מודרך" }).click();
   await page.mouse.click(5, 5);
   await page.keyboard.press("Tab");
@@ -78,7 +78,7 @@ test("לחיצה על הרקע לא משחררת את הפוקוס לדף, ו-Es
 test("מסך צר: הכרטיס נשאר בתוך החלון", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(URL);
-  await page.locator("#panel h1").waitFor();
+  await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
   await page.getByRole("button", { name: "סיור מודרך" }).click();
   for (let i = 0; i < 6; i++) {
     const r = await page.locator(".tour-card").boundingBox();

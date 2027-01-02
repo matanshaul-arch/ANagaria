@@ -3,7 +3,7 @@ const { test, expect, axeViolations, openTools } = require("./fixtures");
 
 const open = async (page, category = "wardrobe") => {
   await page.goto(`/designer.html?category=${category}`);
-  await page.locator("#panel h1").waitFor();
+  await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
 };
 
 test("מקלדת: התפריט נפתח, Escape סוגר ומחזיר את המיקוד", async ({ page }) => {

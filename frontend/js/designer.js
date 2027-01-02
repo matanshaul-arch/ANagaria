@@ -140,7 +140,9 @@ async function start() {
   }
   const visited = new Set(view.version > 1 || params.get("step") ? [1, 2, 3, 4] : [1]);
   viewer = new Viewer($(".stage"), { onCellClick: (cell) => {
-    if (!timeMachine.data()) set({ selected: cell, step: 2, visited: new Set([...S.visited, 2]) });  // the past is not editable
+    if (timeMachine.data()) return;  // the past is not editable
+    set({ selected: cell, step: 2, visited: new Set([...S.visited, 2]) });
+    document.dispatchEvent(new Event("designer-cell-selected"));
   }, onTouch, onCat,
     onMove: (move) => soundsOf(move).forEach((name) => sounds.play(name, move.size)) });
   timeMachine = createTimeMachine({ viewer, render, load: () => api(`/configurations/${S.view.id}/versions`, { configId: S.view.id }),

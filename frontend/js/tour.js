@@ -80,6 +80,8 @@ export function startTour() {
     $('[data-tour="prev"]').disabled = index === 0;
     $('[data-tour="next"]').textContent = last ? "סיום" : "הבא";
     $('[data-tour="skip"]').hidden = last;
+    // On a phone the panel and Noa are closed sheets (task 12): let the target's sheet open before measuring it.
+    document.dispatchEvent(new CustomEvent("tour-target", { detail: step.target && document.querySelector(step.target) }));
     const hit = targetOf(step);
     hit?.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: calm ? "auto" : "smooth" });
     place();
@@ -95,6 +97,7 @@ export function startTour() {
     back.remove();
     behind.forEach((el) => { el.inert = false; });
     active = null;
+    document.dispatchEvent(new CustomEvent("tour-target", { detail: null }));
     opener?.focus?.();
   }
 

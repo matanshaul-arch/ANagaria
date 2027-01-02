@@ -128,7 +128,7 @@ export function renderPrice(quote, step) {
   const total = quote.available
     ? `<strong class="price">${money(quote.total, quote.currency)}</strong>`
     : `<span class="small" style="color:var(--bad)">אין מחיר: חסר חוק תמחור</span>`;
-  return `<div class="lines">${quote.lines.map((l) => `<div class="row"><span>${esc(l.label)}</span><span class="price">${money(l.amount, quote.currency)}</span></div>`).join("")}
+  return `<div class="lines" tabindex="0" role="group" aria-label="פירוט המחיר">${quote.lines.map((l) => `<div class="row"><span>${esc(l.label)}</span><span class="price">${money(l.amount, quote.currency)}</span></div>`).join("")}
       ${quote.notes.map((n) => `<div class="row"><span>${esc(n.label)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>
     <div class="total"><span>סה״כ ${quote.example ? `<span class="badge example">מחירים לדוגמה</span>` : ""}</span>${total}</div>
     <div class="nav"><button class="btn" data-act="prev" ${step === 1 ? "disabled" : ""}>הקודם</button>

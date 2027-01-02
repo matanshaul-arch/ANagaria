@@ -6,7 +6,7 @@ const stage = (page) => page.locator(".stage");
 
 async function open(page, category = "walkin") {
   await page.goto(`/designer.html?category=${category}`);
-  await page.locator("#panel h1").waitFor();
+  await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
 }
 async function enter(page) {
   await button(page).click();
@@ -221,7 +221,7 @@ test("רקע קסום: מוצג רק בפנים, נכבה במקלדת, נזכר
   await expect(stage(page)).not.toHaveClass(/enchanted/);
   await expect.poll(async () => Buffer.compare(await canvas.screenshot(), on)).not.toBe(0);
   await page.reload();
-  await page.locator("#panel h1").waitFor();
+  await page.locator("#panel h1").waitFor({ state: "attached" })  /* a closed sheet on a phone */;
   await enter(page);
   await expect(magic).toHaveAttribute("aria-pressed", "false");
   await magic.click();

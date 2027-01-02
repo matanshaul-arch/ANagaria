@@ -113,6 +113,8 @@ test("שותף בטלפון: הארון והפאנל בתוך רוחב המסך"
   await partner.setViewportSize({ width: 375, height: 812 });
 
   await expect.poll(() => partner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);  // after the 3D resizes
+  await partner.getByRole("button", { name: "הגדרות הארון" }).click();
+  await expect(partner.getByRole("button", { name: "נועה" })).toBeHidden();  // a partner has no Noa
   for (const sel of [".stage canvas", ".panel", "#together-bar"]) {
     const box = await partner.locator(sel).boundingBox();
     expect(box.x, sel).toBeGreaterThanOrEqual(0);
