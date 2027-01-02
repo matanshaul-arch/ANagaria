@@ -1,0 +1,16 @@
+/* Task 35: the order workshop. The hall is a night scene in both colour schemes; the caption follows the site.
+   "Less motion" (device or accessibility menu) is already honoured by style.css. */
+.workshop { margin: 16px auto; max-width: 560px; }
+.workshop svg { display: block; width: 100%; height: auto; border-radius: var(--r-card); }
+.workshop figcaption { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+.workshop.quiet .ws-magic { display: none; }
+.workshop:not(.quiet) .ws-candle { animation: ws-float 3.4s ease-in-out infinite alternate; }
+.workshop:not(.quiet) .ws-spark { animation: ws-twinkle 1.8s ease-in-out infinite alternate; }
+.workshop:not(.quiet) .ws-lens { transform-origin: 108px 129px; animation: ws-peer 3s ease-in-out infinite alternate; }
+.workshop:not(.quiet) .ws-quill { animation: ws-float 2.4s ease-in-out infinite alternate; }
+.workshop:not(.quiet) .ws-glow { animation: ws-twinkle 1.4s ease-in-out infinite alternate; }
+.workshop:not(.quiet) .ws-stamp { animation: ws-drop .7s var(--ease) both; }
+@keyframes ws-float { to { transform: translateY(-6px); } }
+@keyframes ws-twinkle { from { opacity: .35; } to { opacity: 1; } }
+@keyframes ws-peer { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }  /* turns on the hand, so the arm stays on */
+@keyframes ws-drop { from { opacity: 0; transform: translateY(-60px); } }

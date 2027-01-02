@@ -1,6 +1,7 @@
 // Customer portal: saved designs, orders, carpenter revisions side by side, payment.
 import { api, auth } from "./api.js";
 import { authModal, elevationSVG, esc, footer, header, LABELS, materialNames, money, specRows, specTable, toast } from "./ui.js";
+import { bindWorkshop, workshop } from "./workshop.js";
 
 header("account");
 footer();
@@ -13,7 +14,7 @@ const STAGE = { SUBMITTED: 1, REVISION_PENDING_CUSTOMER: 2, PAYMENT_PENDING: 3, 
 
 function statusBar(status) {
   const at = STAGE[status] ?? 0;
-  return `<ol class="statusbar" style="list-style:none;padding:0" aria-label="מצב ההזמנה">${FLOW.map((s, i) =>
+  return `${workshop(status)}<ol class="statusbar" style="list-style:none;padding:0" aria-label="מצב ההזמנה">${FLOW.map((s, i) =>
     `<li class="badge ${i < at ? "done" : i === at ? "on" : ""}" ${i === at ? 'aria-current="step"' : ""}>${s}</li>`).join('<li aria-hidden="true">←</li>')}</ol>`;
 }
 
@@ -64,6 +65,8 @@ function orderDetail(o) {
       ${revised ? versionCard("הגרסה ששלחתם", o.submitted) + versionCard("גרסת הנגר", o.current, { highlight: true, compareTo: o.submitted.data })
                 : versionCard("העיצוב שלכם", o.current)}</div>
     ${action}`;
+
+  bindWorkshop(main);
 
   main.querySelector("[data-accept]")?.addEventListener("click", async (e) => {
     e.target.disabled = true;
