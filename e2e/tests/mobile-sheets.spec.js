@@ -33,3 +33,20 @@ test("מסך רחב: הפאנל ונועה לצד הארון, בלי כפתור�
   await expect(page.locator("#chat")).toBeVisible();
   await expect(page.locator(".mobile-actions")).toBeHidden();
 });
+
+test("אזורי הלחיצה בטלפון בגובה 44px לפחות", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/designer.html?category=wardrobe");
+  await page.locator("#panel h1").waitFor({ state: "attached" });
+  const small = () => page.evaluate(() => [...document.querySelectorAll("button, a[href], select, summary, input[type=range], input[type=checkbox], input[type=radio]")]
+    .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+    .map((el) => ({ el, r: (el.closest("label") || el).getBoundingClientRect() }))
+    .filter(({ r }) => r.width > 1 && (r.height < 43.5 || r.width < 43.5))
+    .map(({ el, r }) => `${el.tagName} ${el.id} ${el.textContent.trim().slice(0, 20)} ${Math.round(r.width)}x${Math.round(r.height)}`));
+  await expect.poll(small).toEqual([]);
+  await page.locator("#mobile-panel-toggle").click();
+  await expect.poll(small).toEqual([]);
+  await page.locator("#mobile-panel-close").click();
+  await page.locator("#mobile-chat-toggle").click();
+  await expect.poll(small).toEqual([]);
+});

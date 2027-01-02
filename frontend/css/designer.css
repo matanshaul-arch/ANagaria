@@ -262,7 +262,11 @@ html.a11y-calm .day-spark { display: none; }
   .stepper { order: 1; flex: 1 0 100%; justify-content: flex-start; overflow-x: auto; padding: 4px; }
   .stepper button { flex: none; }
   .d-main { display: block; }
-  .stage { height: calc(100vh - 265px); height: calc(100svh - 265px); min-height: 380px; }
+  .stage { height: calc(100vh - 285px); height: calc(100svh - 285px); min-height: 380px; }
+  /* Task 12: every tap target is at least 44px. */
+  body.designer :is(button, .btn, summary, select, .logo, input[type="range"]),
+  body.designer label:has(input:is([type="checkbox"], [type="radio"])) { min-height: 44px; min-width: 44px; }
+  body.designer :is(.logo, summary) { display: flex; align-items: center; }
   .stage-top { top: 8px; inset-inline: 8px; gap: 6px; grid-template-columns: minmax(0, 1fr); }
   .stage .tools { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 4px; max-width: 100%; }
   .stage .tools > * { flex: none; white-space: nowrap; }
